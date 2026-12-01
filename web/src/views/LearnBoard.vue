@@ -3,11 +3,11 @@
     <section class="project-hero" aria-labelledby="project-title">
       <div class="project-copy">
         <div class="project-label"><span></span> 全栈实战项目</div>
-        <h1 id="project-title">校园树洞</h1>
-        <p>从在电脑上建第一个文件夹开始，做出同学可以匿名投稿、评论和收到回复的校园树洞。最后，邀请同学打开你发布的网址。</p>
+        <h1 id="project-title">Web 全栈开发基础</h1>
+        <p>从个人介绍网页开始，逐步做出有账号的任务清单。40 次交付带你走完页面、后端、数据库和发布。</p>
         <div class="project-actions">
           <RouterLink v-if="nextLevel" class="workshop-button warm" :to="'/level/' + nextLevel">
-            {{ store.completedLevels ? '继续我的项目' : '开始第一关' }} <ArrowRight aria-hidden="true" />
+            {{ store.completedLevels ? '继续我的项目' : '开始任务 01' }} <ArrowRight aria-hidden="true" />
           </RouterLink>
           <RouterLink v-else-if="store.progress && store.totalLevels && store.completedLevels === store.totalLevels"
                       class="workshop-button warm" :to="{ path: '/learn', query: { view: 'project' }, hash: '#stages' }">
@@ -43,7 +43,7 @@
       <div class="stages-heading">
         <div>
           <h2 id="stages-title">项目路线</h2>
-          <p>在同一份代码上持续迭代，直到可以邀请同学试用。</p>
+          <p>每项提交一个可运行版本。自动验收给出功能完成度，教师审核决定是否通过。</p>
         </div>
         <RouterLink class="text-link" to="/learn?view=story">全部章节 <ArrowRight aria-hidden="true" /></RouterLink>
       </div>
@@ -73,7 +73,8 @@ const loadFailed = ref(false)
 const components = {
   world: defineAsyncComponent(() => import('./WorldMap.vue')),
   story: defineAsyncComponent(() => import('./MapBoard.vue')),
-  tree: defineAsyncComponent(() => import('./SkillTree.vue'))
+  tree: defineAsyncComponent(() => import('./SkillTree.vue')),
+  archive: defineAsyncComponent(() => import('../course/CourseArchive.vue'))
 }
 const view = computed(() => learningView(route.query.view))
 const currentComponent = computed(() => components[view.value])

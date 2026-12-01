@@ -470,7 +470,8 @@ func (a *App) adminSubmissions(w http.ResponseWriter, r *http.Request, user int6
 		bad(w, "审核队列无效")
 		return
 	}
-	where := `(EXISTS(SELECT 1 FROM users reviewer WHERE reviewer.id=? AND reviewer.role='SUPERADMIN')
+	where := `(EXISTS(SELECT 1 FROM users reviewer WHERE reviewer.id=? AND (reviewer.role='SUPERADMIN'
+		OR (reviewer.role='TEACHER' AND EXISTS(SELECT 1 FROM course_tasks ct WHERE ct.task_id=s.task_id))))
 		OR s.reviewer_id=?
 		OR EXISTS(SELECT 1 FROM mentorships m WHERE m.mentor_id=? AND m.apprentice_id=s.user_id AND m.status='ACTIVE')
 		OR EXISTS(SELECT 1 FROM users reviewer WHERE reviewer.id=? AND u.role='EXTERNAL' AND COALESCE(reviewer.level,0)>COALESCE(u.level,0)))`
@@ -627,6 +628,26 @@ func (a *App) adminDeleteUser(w http.ResponseWriter, r *http.Request, actor int6
 		reply(w, 403, nil, "不能删除超级管理员")
 		return
 	}
+	files, err := tx.QueryContext(r.Context(), "SELECT id FROM course_attempts WHERE user_id=? AND artifact_name<>''", id)
+	if err != nil {
+		fail(w)
+		return
+	}
+	var fileIDs []string
+	for files.Next() {
+		var fileID string
+		if err = files.Scan(&fileID); err != nil {
+			files.Close()
+			fail(w)
+			return
+		}
+		fileIDs = append(fileIDs, fileID)
+	}
+	files.Close()
+	if files.Err() != nil {
+		fail(w)
+		return
+	}
 	queries := []string{
 		`DELETE FROM chat_messages WHERE conversation_id IN (SELECT id FROM conversations WHERE owner_id=?)`,
 		`DELETE FROM conversation_members WHERE conversation_id IN (SELECT id FROM conversations WHERE owner_id=?)`,
@@ -657,6 +678,9 @@ func (a *App) adminDeleteUser(w http.ResponseWriter, r *http.Request, actor int6
 		return
 	}
 	a.closeUserChats(id)
+	for _, fileID := range fileIDs {
+		removeCourseArtifact(fileID)
+	}
 	ok(w, nil)
 }
 

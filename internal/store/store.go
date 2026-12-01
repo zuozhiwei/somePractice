@@ -90,5 +90,8 @@ func Migrate(db *sql.DB) error {
 	if err := ensureMentorshipRanks(db); err != nil {
 		return err
 	}
-	return ensureAccountRecovery(db)
+	if err := ensureAccountRecovery(db); err != nil {
+		return err
+	}
+	return ensureCourse(db)
 }

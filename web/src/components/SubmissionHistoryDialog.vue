@@ -14,7 +14,8 @@
           <span class="history-time">{{ formatTime(sub.submittedAt) }}</span>
         </div>
 
-        <div class="history-section">
+        <CourseReviewEvidence v-if="task?.assessment" :submission-id="sub.id" />
+        <div v-else class="history-section">
           <div class="history-section-title">提交内容</div>
           <div class="md-preview" v-html="renderMd(sub.submissionData)"></div>
         </div>
@@ -44,6 +45,7 @@ import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { tasksApi } from '../api/tasks'
 import { ElMessage } from 'element-plus'
+import CourseReviewEvidence from '../course/CourseReviewEvidence.vue'
 import 'element-plus/es/components/message/style/css'
 
 const visible = ref(false)

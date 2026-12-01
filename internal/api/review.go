@@ -39,8 +39,14 @@ func (a *App) review(w http.ResponseWriter, r *http.Request, reviewer int64) {
 	var old sql.NullString
 	var oldReviewer sql.NullInt64
 	var submission string
+	var course bool
+	var role string
+	var automatic sql.NullString
 	var count int
-	err = tx.QueryRowContext(r.Context(), `SELECT user_id,task_id,status,reviewer_id,COALESCE(submission_data,'') FROM user_task_submissions WHERE id=?`, id).Scan(&user, &task, &old, &oldReviewer, &submission)
+	err = tx.QueryRowContext(r.Context(), `SELECT s.user_id,s.task_id,s.status,s.reviewer_id,COALESCE(s.submission_data,''),
+		EXISTS(SELECT 1 FROM course_tasks c WHERE c.task_id=s.task_id),COALESCE(reviewer.role,''),v.report
+		FROM user_task_submissions s JOIN users reviewer ON reviewer.id=? LEFT JOIN course_attempts v ON v.submission_id=s.id
+		WHERE s.id=?`, reviewer, id).Scan(&user, &task, &old, &oldReviewer, &submission, &course, &role, &automatic)
 	if err == sql.ErrNoRows {
 		bad(w, "提交不存在")
 		return
@@ -63,12 +69,42 @@ func (a *App) review(w http.ResponseWriter, r *http.Request, reviewer int64) {
 		}
 		return
 	}
-	if err = tx.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND role='SUPERADMIN')
-		OR EXISTS(SELECT 1 FROM mentorships WHERE mentor_id=? AND apprentice_id=? AND status='ACTIVE')`, reviewer, reviewer, user).Scan(&count); err != nil {
-		fail(w)
-		return
+	if course {
+		if role != "TEACHER" && role != "SUPERADMIN" {
+			reply(w, 403, nil, "课程交付由教师审核")
+			return
+		}
+		body.Comment = strings.TrimSpace(body.Comment)
+		if !shortText(body.Comment, 1500) {
+			bad(w, "审核意见过长")
+			return
+		}
+		mustExplain := status == "REJECTED"
+		if automatic.Valid && status == "APPROVED" {
+			var report assessmentReport
+			if json.Unmarshal([]byte(automatic.String), &report) != nil {
+				fail(w)
+				return
+			}
+			for _, node := range report.Nodes {
+				if node.Status == failed {
+					mustExplain = true
+				}
+			}
+		}
+		if mustExplain && body.Comment == "" {
+			bad(w, "请写明退回或人工确认的原因")
+			return
+		}
+	} else if role != "SUPERADMIN" {
+		err = tx.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM mentorships
+			WHERE mentor_id=? AND apprentice_id=? AND status='ACTIVE')`, reviewer, user).Scan(&count)
+		if err != nil {
+			fail(w)
+			return
+		}
 	}
-	if count == 0 {
+	if !course && role != "SUPERADMIN" && count == 0 {
 		if err = tx.QueryRowContext(r.Context(), `SELECT count(*) FROM users reviewer JOIN users student ON student.id=? WHERE reviewer.id=? AND student.role='EXTERNAL' AND reviewer.role IN ('INTERNAL','TEACHER','SUPERADMIN') AND COALESCE(reviewer.level,0)>COALESCE(student.level,0)`, user, reviewer).Scan(&count); err != nil {
 			fail(w)
 			return
@@ -189,8 +225,12 @@ func completeLevel(ctx context.Context, tx *sql.Tx, user, level int64, now strin
 	var done, playable, oldLevel int
 	if err = tx.QueryRowContext(ctx, `SELECT count(*), count(CASE WHEN p.status='COMPLETED' THEN 1 END)
 		FROM levels l LEFT JOIN user_level_progress p ON p.level_id=l.id AND p.user_id=?
-		WHERE EXISTS (SELECT 1 FROM tasks t WHERE t.level_id=l.id)`, user).Scan(&playable, &done); err != nil {
+		WHERE EXISTS (SELECT 1 FROM tasks t WHERE t.level_id=l.id)
+			AND NOT EXISTS(SELECT 1 FROM course_archive_levels a WHERE a.level_id=l.id)`, user).Scan(&playable, &done); err != nil {
 		return err
+	}
+	if playable == 0 {
+		return nil
 	}
 	if err = tx.QueryRowContext(ctx, `SELECT COALESCE(level,0) FROM users WHERE id=?`, user).Scan(&oldLevel); err != nil {
 		return err

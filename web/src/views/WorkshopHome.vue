@@ -2,9 +2,9 @@
   <div class="workshop-home">
     <section class="welcome" aria-labelledby="welcome-title">
       <div class="welcome-copy">
-        <span class="welcome-kicker">大学生全栈实战</span>
-        <h1 id="welcome-title">做个校园小产品<br />让同学真的用上<span>。</span></h1>
-        <p>做一个属于自己学校的匿名树洞。从第一条帖子开始，让同学能发心事、写评论、收到回复，最后把你的站点上线。</p>
+        <span class="welcome-kicker">零基础 · 40 项任务</span>
+        <h1 id="welcome-title">从第一张网页<br />做到发布小系统<span>。</span></h1>
+        <p>先做自己的介绍网站，再把任务清单一步步升级成带账号、能保存数据的小系统。每次完成一个可运行版本。</p>
         <div class="welcome-actions">
           <RouterLink to="/register" class="workshop-button">开始做项目 <ArrowRight aria-hidden="true" /></RouterLink>
           <RouterLink :to="{ path: '/', hash: '#project-route' }" class="hero-secondary">看看项目路线 <ArrowDown aria-hidden="true" /></RouterLink>
@@ -18,8 +18,8 @@
     <section id="project-route" aria-labelledby="route-title" class="public-route">
       <div class="route-heading">
         <div>
-          <h2 id="route-title">校园树洞 · 项目路线</h2>
-          <p>从创建文件夹、打开第一张网页开始，逐步加上投稿、评论和回复。</p>
+          <h2 id="route-title">Web 全栈开发基础</h2>
+          <p>五个项目，从浏览器、Java 和数据库一路做到部署和数据恢复。</p>
         </div>
         <RouterLink class="text-link" to="/login">继续我的项目 <ArrowRight aria-hidden="true" /></RouterLink>
       </div>

@@ -22,7 +22,7 @@ func main() {
 	if _, err := os.Stat(*path); err != nil && !(*initialize && *apply && os.IsNotExist(err)) {
 		log.Fatal(err)
 	}
-	pack, err := curriculum.Load()
+	pack, err := curriculum.LoadFoundation()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -46,5 +46,5 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("%s: %s (%d chapters, %d levels, %d tasks)\n", curriculum.Edition, result, len(pack.Chapters), len(pack.Levels), len(pack.Tasks))
+	fmt.Printf("%s: %s (%d projects, %d tasks)\n", pack.Version, result, len(pack.Projects), len(pack.Tasks))
 }

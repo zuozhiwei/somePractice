@@ -272,6 +272,7 @@
           <el-descriptions-item label="审核时间">{{ subDetail.reviewedAt ? formatTime(subDetail.reviewedAt) : '-' }}</el-descriptions-item>
         </el-descriptions>
 
+        <CourseReviewEvidence :submission-id="subDetail.id" />
         <div class="sub-section">
           <div class="sub-section-title">提交内容</div>
           <div class="sub-md-preview" v-html="subMdHtml"></div>
@@ -292,7 +293,7 @@
           <div class="sub-actions">
             <el-input v-model="subReviewComment" aria-label="审核评语" placeholder="输入评语" size="small" style="width:200px" />
             <el-button type="success" size="small" @click="doReview('approved')" :disabled="reviewing">通过</el-button>
-            <el-button type="danger" size="small" @click="doReview('rejected')" :disabled="reviewing">拒绝</el-button>
+            <el-button type="danger" size="small" @click="doReview('rejected')" :disabled="reviewing">退回修改</el-button>
           </div>
         </div>
       </div>
@@ -452,6 +453,7 @@
 </template>
 
 <script setup>
+import CourseReviewEvidence from '../course/CourseReviewEvidence.vue'
 import { submissionStatusText, awaitingReview } from '../submissionStatus'
 import { ref, onMounted, reactive, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { adminApi } from '../api/admin'

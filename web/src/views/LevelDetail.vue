@@ -4,7 +4,7 @@
       <RouterLink :to="{ path: '/learn', query: { place: 'level:' + route.params.id } }"><el-icon><Back /></el-icon> 返回世界地图</RouterLink>
       <template v-if="level?.mapId">
         <el-icon aria-hidden="true"><ArrowRight /></el-icon>
-        <RouterLink :to="'/map/' + level.mapId">{{ level.mapName }}</RouterLink>
+        <RouterLink :to="level.archived ? '/learn?view=archive' : '/map/' + level.mapId">{{ level.mapName }}</RouterLink>
       </template>
     </nav>
 
@@ -90,7 +90,8 @@
         <section v-if="activeTask" :key="selection" class="work-document" aria-labelledby="work-title">
           <header class="document-head">
             <div class="document-meta">
-              <span>任务 {{ tasks.indexOf(activeTask) + 1 }} / {{ tasks.length }}</span>
+              <span v-if="activeTask.assessment">{{ versionCode(activeTask.assessment.number) }} · {{ modeName[activeTask.assessment.mode] }}</span>
+              <span v-else>任务 {{ tasks.indexOf(activeTask) + 1 }} / {{ tasks.length }}</span>
               <span class="task-status" :class="activeTask.submissionStatus?.toLowerCase()">
                 {{ submissionStatusText(activeTask.submissionStatus) }}
               </span>
@@ -100,8 +101,15 @@
           </header>
 
           <div class="document-body">
+            <div v-if="starterTemplate" class="starter-link">
+              <button type="button" class="workshop-button" :disabled="downloadingStarter" @click="downloadStarter">
+                {{ downloadingStarter ? '正在准备…' : '下载' + starterTemplate.label + '骨架' }}
+              </button>
+              <span>完成过前一项时，可以继续用自己的代码。</span>
+            </div>
             <TutorialReader :content="activeTask.description" />
-            <section v-if="activeTask.acceptanceCriteria?.length" class="criteria" aria-labelledby="criteria-title">
+            <CourseReport v-if="activeTask.assessment" :assessment="activeTask.assessment" />
+            <section v-else-if="activeTask.acceptanceCriteria?.length" class="criteria" aria-labelledby="criteria-title">
               <h3 id="criteria-title"><el-icon><Finished /></el-icon> 提交前对照</h3>
               <ol>
                 <li v-for="(item, index) in activeTask.acceptanceCriteria" :key="index">
@@ -121,14 +129,15 @@
           </div>
 
           <footer class="document-actions">
-            <p v-if="reviewHint" role="status">{{ reviewHint }}</p>
+            <p v-if="level.archived" role="status">此任务属于已归档课程，原作业和审核意见可在提交记录中查看。</p>
+            <p v-else-if="reviewHint" role="status">{{ reviewHint }}</p>
             <div>
               <el-button v-if="activeTask.submissionStatus !== 'NONE'" round @click="openDialog(activeTask, 'history')">
                 提交记录
               </el-button>
-              <el-button v-if="activeTask.submissionStatus !== 'APPROVED'" :type="canContinue ? 'default' : 'primary'" round
+              <el-button v-if="!level.archived && activeTask.submissionStatus !== 'APPROVED'" :type="canContinue ? 'default' : 'primary'" round
                          :disabled="level.userStatus?.status === 'LOCKED'" @click="openDialog(activeTask, 'submit')">
-                {{ submissionActionText(activeTask.submissionStatus) }}
+                {{ activeTask.assessment ? '验收与提交' : submissionActionText(activeTask.submissionStatus) }}
               </el-button>
               <el-button v-if="canContinue" type="primary" round @click="showTask(remainingTask, true)">
                 继续任务 <el-icon class="el-icon--right"><Right /></el-icon>
@@ -162,6 +171,8 @@
 </template>
 
 <script setup>
+import { courseApi,downloadBlob,modeName,versionCode } from '../course/courseApi'
+import CourseReport from '../course/CourseReport.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -197,6 +208,27 @@ const tasks = computed(() => level.value?.tasks || [])
 const guides = computed(() => level.value?.tutorials || [])
 const activeTask = computed(() => tasks.value.find(task => taskKey(task) === selection.value))
 const activeGuide = computed(() => guides.value.find(guide => guideKey(guide) === selection.value))
+const templates = {
+  1:{ key:'website',label:'介绍网站' }, 6:{ key:'javascript',label:'JavaScript 清单' },
+  12:{ key:'java',label:'Java 控制台' }, 13:{ key:'servlet',label:'Servlet' },
+  20:{ key:'boot',label:'Spring Boot' }, 25:{ key:'vue',label:'Vue' },
+  34:{ key:'deployment',label:'部署配置' },
+}
+const starterTemplate = computed(() => templates[activeTask.value?.assessment?.number])
+const downloadingStarter = ref(false)
+async function downloadStarter() {
+  const starter = starterTemplate.value
+  if (!starter || downloadingStarter.value) return
+  downloadingStarter.value = true
+  try {
+    const { data } = await courseApi.starter(starter.key)
+    downloadBlob(data,'course-' + starter.key + '.zip')
+  } catch {
+    ElMessage.error('暂时无法下载项目骨架')
+  } finally {
+    downloadingStarter.value = false
+  }
+}
 const remainingTask = computed(() => tasks.value.find(task => ['NONE', 'REJECTED'].includes(task.submissionStatus)))
 const canContinue = computed(() => remainingTask.value && (
   activeTask.value?.submissionStatus === 'APPROVED' || awaitingReview(activeTask.value?.submissionStatus)
@@ -429,6 +461,8 @@ onBeforeUnmount(() => {
 
 .document-body { padding-bottom: 24px; min-width: 0; }
 .criteria { background: #f3f5ec; border-radius: 12px; margin-top: 24px; padding: 14px 18px; }
+.starter-link { display:flex; flex-wrap:wrap; align-items:center; gap:9px 12px; margin-bottom:18px; color:var(--color-text-secondary); }
+.starter-link button { cursor:pointer; }
 .criteria h3, .task-feedback h3 { font-size: 14px; display: flex; align-items: center; gap: 7px; }
 .criteria ol { margin-top: 9px; padding-inline-start: 20px; }
 .criteria li { padding: 5px 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }

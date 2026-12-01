@@ -1,0 +1,9 @@
+**
+!grader/
+!grader/*.py
+!internal/
+!internal/curriculum/
+!internal/curriculum/starter-files/
+!internal/curriculum/starter-files/**
+**/node_modules
+**/target

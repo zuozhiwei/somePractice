@@ -35,6 +35,22 @@ func (a *App) submit(w http.ResponseWriter, r *http.Request, user int64) {
 		return
 	}
 	defer tx.Rollback()
+	var course, archived bool
+	err = tx.QueryRowContext(r.Context(), `SELECT
+		EXISTS(SELECT 1 FROM course_tasks WHERE task_id=?),
+		EXISTS(SELECT 1 FROM course_archive_tasks WHERE task_id=?)`, id, id).Scan(&course, &archived)
+	if err != nil {
+		fail(w)
+		return
+	}
+	if archived {
+		reply(w, 409, nil, "该任务属于归档课程，可以查看原提交。")
+		return
+	}
+	if course {
+		reply(w, 409, nil, "请从任务页面上传并提交本次交付版本。")
+		return
+	}
 	var levelID sql.NullInt64
 	err = tx.QueryRowContext(r.Context(), `SELECT level_id FROM tasks WHERE id=?`, id).Scan(&levelID)
 	if err == sql.ErrNoRows {

@@ -16,6 +16,7 @@ type level struct {
 	Description, Category sql.NullString
 	Tier, Order, XP       int
 	Prereqs               []int64
+	Archived              bool
 }
 type progress struct {
 	Status       string
@@ -53,9 +54,9 @@ func (a *App) snapshot(r *http.Request, user int64) (snapshot, error) {
 	rows, err := a.DB.QueryContext(r.Context(), `
 		SELECT l.id,l.map_id,l.name,l.description,l.category,l.tier,l.order_index,l.xp_reward,l.prerequisite_level_ids,
 			CASE WHEN m.id IS NOT NULL THEN row_number() OVER (
-				PARTITION BY m.id IS NULL ORDER BY l.is_builtin DESC,m.order_index,m.id,l.order_index,l.id
-			) END
-		FROM levels l LEFT JOIN maps m ON m.id=l.map_id
+				PARTITION BY ar.level_id IS NOT NULL,m.id IS NULL ORDER BY l.is_builtin DESC,m.order_index,m.id,l.order_index,l.id
+			) END, ar.level_id IS NOT NULL
+		FROM levels l LEFT JOIN maps m ON m.id=l.map_id LEFT JOIN course_archive_levels ar ON ar.level_id=l.id
 		ORDER BY l.order_index,l.id`)
 	if err != nil {
 		return s, err
@@ -63,7 +64,7 @@ func (a *App) snapshot(r *http.Request, user int64) (snapshot, error) {
 	for rows.Next() {
 		var l level
 		var raw sql.NullString
-		if err = rows.Scan(&l.ID, &l.MapID, &l.Name, &l.Description, &l.Category, &l.Tier, &l.Order, &l.XP, &raw, &l.Number); err != nil {
+		if err = rows.Scan(&l.ID, &l.MapID, &l.Name, &l.Description, &l.Category, &l.Tier, &l.Order, &l.XP, &raw, &l.Number, &l.Archived); err != nil {
 			rows.Close()
 			return s, err
 		}
@@ -74,7 +75,9 @@ func (a *App) snapshot(r *http.Request, user int64) (snapshot, error) {
 				return s, err
 			}
 		}
-		s.levels = append(s.levels, l)
+		if !l.Archived {
+			s.levels = append(s.levels, l)
+		}
 		s.byID[l.ID] = l
 	}
 	if err = rows.Err(); err != nil {
@@ -161,7 +164,8 @@ func (a *App) taskList(w http.ResponseWriter, r *http.Request, user int64) {
 	okLearning(w, r, out)
 }
 func (a *App) summaries(r *http.Request, user int64, s snapshot) ([]map[string]any, error) {
-	rows, err := a.DB.QueryContext(r.Context(), `SELECT id,name,icon,description,story,order_index FROM maps ORDER BY order_index,id`)
+	rows, err := a.DB.QueryContext(r.Context(), `SELECT id,name,icon,description,story,order_index FROM maps
+		WHERE NOT EXISTS (SELECT 1 FROM course_archive_maps a WHERE a.map_id=maps.id) ORDER BY order_index,id`)
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +280,8 @@ func (a *App) mapAtlas(w http.ResponseWriter, r *http.Request, user int64) {
 		fail(w)
 		return
 	}
-	rows, err := a.DB.QueryContext(r.Context(), "SELECT map_id FROM atlas_visits WHERE user_id=? ORDER BY map_id", user)
+	rows, err := a.DB.QueryContext(r.Context(), `SELECT map_id FROM atlas_visits v WHERE user_id=?
+		AND NOT EXISTS (SELECT 1 FROM course_archive_maps a WHERE a.map_id=v.map_id) ORDER BY map_id`, user)
 	if err != nil {
 		fail(w)
 		return
@@ -353,7 +358,8 @@ func (a *App) visitMap(w http.ResponseWriter, r *http.Request, user int64) {
 		return
 	}
 	var exists bool
-	if err := a.DB.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM maps WHERE id=?)", id).Scan(&exists); err != nil {
+	if err := a.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM maps WHERE id=?
+		AND NOT EXISTS (SELECT 1 FROM course_archive_maps a WHERE a.map_id=maps.id))`, id).Scan(&exists); err != nil {
 		fail(w)
 		return
 	}
@@ -500,20 +506,13 @@ func (a *App) levelDetail(w http.ResponseWriter, r *http.Request, user int64) {
 		bad(w, "关卡不存在")
 		return
 	}
-	if !s.unlocked(l) {
+	if !l.Archived && !s.unlocked(l) {
 		bad(w, "前置关卡未通关")
 		return
 	}
-	// Preserve completed progress; merely opening an unlocked level starts it.
-	_, err = a.DB.ExecContext(r.Context(), `INSERT INTO user_level_progress(level_id,user_id,status,progress,xp_earned) VALUES(?,?,'LEARNING',1,0) ON CONFLICT(level_id,user_id) DO UPDATE SET status=CASE WHEN status='LOCKED' THEN 'LEARNING' ELSE status END,progress=CASE WHEN status='LOCKED' THEN 1 ELSE progress END`, id, user)
-	if err != nil {
-		fail(w)
-		return
-	}
 	status, pct := s.levelStatus(l)
-	if status == "LOCKED" {
-		status = "LEARNING"
-		pct = 1
+	if l.Archived {
+		status, pct = "ARCHIVED", s.progress[l.ID].Progress
 	}
 	var mapName sql.NullString
 	if l.MapID.Valid {
@@ -533,14 +532,27 @@ func (a *App) levelDetail(w http.ResponseWriter, r *http.Request, user int64) {
 		fail(w)
 		return
 	}
+	isFoundation := len(tasks) > 0 && len(tasks[0].Assessment) > 0
+	if !isFoundation && !l.Archived {
+		// Older lessons still record when a student first opens the level.
+		_, err = a.DB.ExecContext(r.Context(), `INSERT INTO user_level_progress(level_id,user_id,status,progress,xp_earned)
+			VALUES(?,?,'LEARNING',1,0) ON CONFLICT(level_id,user_id)
+			DO UPDATE SET status=CASE WHEN status='LOCKED' THEN 'LEARNING' ELSE status END,
+				progress=CASE WHEN status='LOCKED' THEN 1 ELSE progress END`, id, user)
+		if err != nil {
+			fail(w)
+			return
+		}
+	}
 	ts := []any{}
 	for _, t := range tasks {
 		ts = append(ts, t.response())
 	}
 	var nextLevel map[string]any
-	if status == "COMPLETED" {
+	if status == "COMPLETED" && !l.Archived {
 		for _, candidate := range s.levels {
-			if slices.Contains(candidate.Prereqs, l.ID) && s.unlocked(candidate) && s.progress[candidate.ID].Status != "COMPLETED" {
+			if (slices.Contains(candidate.Prereqs, l.ID) || (isFoundation && candidate.Number.Int64 == l.Number.Int64+1)) &&
+				s.unlocked(candidate) && s.progress[candidate.ID].Status != "COMPLETED" {
 				nextLevel = map[string]any{"id": candidate.ID, "name": candidate.Name}
 				break
 			}
@@ -550,6 +562,7 @@ func (a *App) levelDetail(w http.ResponseWriter, r *http.Request, user int64) {
 		"id": l.ID, "name": l.Name, "description": nullString(l.Description), "orderIndex": l.Order, "levelNumber": nullInt(l.Number),
 		"tier": l.Tier, "category": nullString(l.Category), "mapId": nullInt(l.MapID), "mapName": nullString(mapName),
 		"prerequisiteNames": s.prerequisiteNames(l), "tutorials": tutorials, "tasks": ts, "nextLevel": nextLevel,
+		"archived":   l.Archived,
 		"userStatus": map[string]any{"status": status, "progress": pct},
 	})
 }

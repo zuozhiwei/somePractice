@@ -1,5 +1,5 @@
 <template>
-  <ol class="project-stages" aria-label="校园树洞的开发阶段">
+  <ol class="project-stages" aria-label="全栈基础课程的项目阶段">
     <li v-for="stage in stages" :key="stage.id" :class="{ 'current-stage': stage.isCurrent }">
       <component :is="stage.chapter ? RouterLink : 'article'" class="project-stage"
                  :to="stage.chapter ? '/map/' + stage.id : undefined">
@@ -30,7 +30,7 @@ const icons = { Checked, Coin, Collection, Connection, Flag, Monitor, TrendChart
 const stages = computed(() => {
   if (!props.chapters) return projectStages.map((stage, index) => ({ ...stage, order: index + 1 }))
   return props.chapters.map((chapter, index) => {
-    const stage = projectStages.find(item => item.id === chapter.id)
+    const stage = projectStages.find(item => item.name === chapter.name)
     return {
       id: chapter.id,
       name: chapter.name,
@@ -46,7 +46,7 @@ const stages = computed(() => {
 </script>
 
 <style scoped>
-.project-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; list-style: none; }
+.project-stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; list-style: none; }
 .project-stages li { min-width: 0; }
 .project-stage { position: relative; display: block; height: 100%; padding: 17px 17px 19px; border: 1px solid var(--color-border); border-radius: 15px; background: var(--color-surface); color: var(--color-text); text-decoration: none; }
 a.project-stage { transition: border-color .18s, background .18s; }

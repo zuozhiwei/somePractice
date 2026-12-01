@@ -5,3 +5,6 @@
 *.exe
 /web/node_modules/
 /web/dist/
+**/__pycache__/
+/internal/curriculum/starter-files/**/target/
+/internal/curriculum/starter-files/**/node_modules/

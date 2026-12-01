@@ -1,6 +1,6 @@
 <template>
   <div class="course-bar">
-    <span class="course-name"><Reading aria-hidden="true" />校园树洞</span>
+    <span class="course-name"><Reading aria-hidden="true" />全栈开发基础</span>
     <div ref="switcher" class="view-switcher" @focusout="onFocusOut" @keydown.esc="onEscape">
       <button ref="trigger" type="button" class="view-trigger" aria-controls="course-views"
               :aria-expanded="open" @click="open = !open">

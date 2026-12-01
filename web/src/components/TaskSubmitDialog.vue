@@ -1,5 +1,6 @@
 <template>
-  <el-dialog v-model="visible" title="提交交付记录" class="submission-workspace"
+  <CourseAttemptDialog v-if="task?.assessment" ref="courseDialog" :task="task" @done="emit('done')" />
+  <el-dialog v-else v-model="visible" title="提交交付记录" class="submission-workspace"
              width="min(1220px, calc(100% - 24px))" top="clamp(10px, 2dvh, 22px)"
              :show-close="!busy" :close-on-press-escape="!busy" :close-on-click-modal="false"
              @close="reset" @opened="focusEditor">
@@ -87,10 +88,12 @@ import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
+import CourseAttemptDialog from '../course/CourseAttemptDialog.vue'
 
 const props = defineProps({ task: Object })
 const emit = defineEmits(['done'])
 const auth = useAuthStore()
+const courseDialog = ref(null)
 
 const visible = ref(false)
 const submitting = ref(false)
@@ -342,6 +345,11 @@ async function uploadAndInsert(file, session) {
 }
 
 async function open() {
+  if (props.task?.assessment) {
+    await nextTick()
+    courseDialog.value?.open()
+    return
+  }
   const session = ++editorSession
   await nextTick()
   if (session !== editorSession) return

@@ -1,0 +1,1186 @@
+{
+  "title": "Web 全栈开发基础",
+  "version": "web-fullstack-basics-2026-12",
+  "projects": [
+    {
+      "last": 5,
+      "name": "做出自己的介绍小网站",
+      "description": "双页个人介绍网站",
+      "icon": "🖼️",
+      "story": "从保存第一个 HTML 文件开始，做出有照片、两个页面和手机布局的介绍网站。"
+    },
+    {
+      "last": 11,
+      "name": "做出自己的任务清单",
+      "description": "浏览器内保存的任务清单",
+      "icon": "📝",
+      "story": "用 JavaScript 逐个完成显示、添加、完成与删除，让关掉网页后任务还在。"
+    },
+    {
+      "last": 19,
+      "name": "让任务清单使用Java和SQLite",
+      "description": "多浏览器共享任务清单",
+      "icon": "🧰",
+      "story": "先让 Java 接到浏览器请求，再把记录交给 SQLite 保存。"
+    },
+    {
+      "last": 33,
+      "name": "逐步换成框架，再增加账号功能",
+      "description": "每人管理自己的全栈任务清单",
+      "icon": "🏡",
+      "story": "依次迁移到 Spring Boot、MySQL 和 Vue，再完成登录、退出和数据归属。"
+    },
+    {
+      "last": 40,
+      "name": "把小系统部署出去，并完成一次修改",
+      "description": "可访问、可更新、可备份的小系统",
+      "icon": "🚀",
+      "story": "用发布产物和 Compose 部署，验证数据保留并交付一次带增量迁移的修改。"
+    }
+  ],
+  "tasks": [
+    {
+      "number": 1,
+      "title": "让自己的名字出现在网页上",
+      "description": "认识文件、保存与HTML标题段落；本次只做文字，不提前加入图片和CSS。",
+      "mode": "browser",
+      "nodes": [
+        {
+          "name": "入口可打开",
+          "action": "访问/index.html",
+          "expected": "HTTP 200，浏览器解析出body，没有下载成附件",
+          "points": 4
+        },
+        {
+          "name": "标题正确",
+          "action": "读取h1，与表单中的“我是小林”等预期值比较",
+          "expected": "h1可见且文本一致",
+          "points": 3
+        },
+        {
+          "name": "介绍正确",
+          "action": "读取介绍p",
+          "expected": "正文可见且与表单值一致",
+          "points": 3
+        }
+      ],
+      "fields": [
+        {
+          "key": "heading",
+          "label": "网页标题",
+          "example": "我是小林"
+        },
+        {
+          "key": "intro",
+          "label": "介绍文字",
+          "example": "我正在学习网页制作。"
+        }
+      ],
+      "starter": "从空目录开始"
+    },
+    {
+      "number": 2,
+      "title": "给介绍页加一张图片",
+      "description": "学会项目内图片和相对路径，保持任务01文字。",
+      "mode": "browser",
+      "nodes": [
+        {
+          "name": "图片加载",
+          "action": "打开首页，等待img加载",
+          "expected": "naturalWidth>0且图片可见",
+          "points": 4
+        },
+        {
+          "name": "替代文字",
+          "action": "读取目标img的alt",
+          "expected": "非空且与提交表单的约定文字一致",
+          "points": 3
+        },
+        {
+          "name": "资源可迁移",
+          "action": "在新临时根目录解压并重新提供网页",
+          "expected": "图片仍加载成功，资源请求无404且不依赖旧目录",
+          "points": 3
+        }
+      ],
+      "fields": [
+        {
+          "key": "alt",
+          "label": "图片替代文字",
+          "example": "小林的介绍照片"
+        }
+      ],
+      "starter": "T01 或同号教师起始包"
+    },
+    {
+      "number": 3,
+      "title": "增加第二页，并能来回跳转",
+      "description": "只增加一个HTML页面和两条相对链接。",
+      "mode": "browser",
+      "nodes": [
+        {
+          "name": "进入作品页",
+          "action": "点击“我的作品”",
+          "expected": "URL路径为/works.html，作品页可见",
+          "points": 4
+        },
+        {
+          "name": "作品内容",
+          "action": "检查作品页h1及说明p",
+          "expected": "标题“我的作品”和约定说明可见",
+          "points": 3
+        },
+        {
+          "name": "返回首页",
+          "action": "点击“返回首页”",
+          "expected": "URL回到/index.html，任务01的姓名标题可见",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T02 或同号教师起始包"
+    },
+    {
+      "number": 4,
+      "title": "让两个页面使用同一套文字样式",
+      "description": "认识外部CSS和简单选择器；只统一文字样式。",
+      "mode": "browser",
+      "nodes": [
+        {
+          "name": "共用样式表",
+          "action": "访问两页，检查link目标和资源响应",
+          "expected": "两页均成功加载同一个/css/style.css",
+          "points": 4
+        },
+        {
+          "name": "标题样式",
+          "action": "读取两页h1的computed style",
+          "expected": "font-size=24px，color=rgb(37,99,235)",
+          "points": 3
+        },
+        {
+          "name": "正文样式",
+          "action": "读取两页普通p的computed style",
+          "expected": "font-size=16px，line-height=24px",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T03 或同号教师起始包"
+    },
+    {
+      "number": 5,
+      "title": "把介绍内容整理成一张卡片",
+      "description": "围绕首页学习宽度、间距和一种Flex布局；不增加新页面。",
+      "mode": "browser",
+      "nodes": [
+        {
+          "name": "图文排列",
+          "action": "1280宽检查图片在文字左侧；375宽检查图片在文字上方",
+          "expected": "两个尺寸下对应边界框位置符合顺序",
+          "points": 4
+        },
+        {
+          "name": "主要内容可见",
+          "action": "两尺寸滚动到标题、介绍及作品链接并点击",
+          "expected": "主要元素尺寸非零、未裁掉，链接能操作且文字区与图片不重叠",
+          "points": 3
+        },
+        {
+          "name": "窄屏无溢出",
+          "action": "375宽读取document的scrollWidth与clientWidth",
+          "expected": "scrollWidth不超过clientWidth+1px",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T04 或同号教师起始包"
+    },
+    {
+      "number": 6,
+      "title": "输入一句话，点击按钮显示出来",
+      "description": "首次学习JS文件、变量、按钮事件和textContent；只显示一条结果。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "首次显示",
+          "action": "输入完成练习A，点击显示内容",
+          "expected": "结果区文本为完成练习A",
+          "points": 4
+        },
+        {
+          "name": "输入对应",
+          "action": "新上下文输入整理笔记B并点击",
+          "expected": "结果区文本为整理笔记B",
+          "points": 3
+        },
+        {
+          "name": "再次更新",
+          "action": "同一页先显示A，再输入B点击",
+          "expected": "结果区最终仅显示B，没有累加旧结果",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "从空目录开始"
+    },
+    {
+      "number": 7,
+      "title": "连续添加多条任务",
+      "description": "使用数组、简单对象和循环，把单条结果变成列表；本项不要求空标题校验。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "第一条添加",
+          "action": "添加完成练习A",
+          "expected": "列表恰好一行且标题一致",
+          "points": 4
+        },
+        {
+          "name": "连续添加",
+          "action": "依次添加完成练习A与整理笔记B",
+          "expected": "列表两行，先前任务没有被覆盖",
+          "points": 3
+        },
+        {
+          "name": "标题完整对应",
+          "action": "依次添加A、B、A三条固定标题",
+          "expected": "三行标题按输入顺序一致，两个A均保留",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T06 或同号教师起始包"
+    },
+    {
+      "number": 8,
+      "title": "阻止空任务进入清单",
+      "description": "只加入trim和条件判断；沿用07列表逻辑。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "空内容阻止",
+          "action": "不填内容，点击添加任务",
+          "expected": "行数不变，显示非空错误提示",
+          "points": 4
+        },
+        {
+          "name": "纯空格阻止",
+          "action": "填写三个半角空格并添加",
+          "expected": "行数不变，显示非空错误提示",
+          "points": 3
+        },
+        {
+          "name": "去首尾空格",
+          "action": "输入两个空格+整理笔记B+两个空格",
+          "expected": "仅新增一行，保存和显示标题均为整理笔记B",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T07 或同号教师起始包"
+    },
+    {
+      "number": 9,
+      "title": "把一条任务标记为完成",
+      "description": "给对象加入completed布尔值，根据ID切换指定行状态。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "默认未完成",
+          "action": "新增完成练习A",
+          "expected": "该行显示未完成/复选框未选中",
+          "points": 4
+        },
+        {
+          "name": "双向切换",
+          "action": "对A执行标记完成，再取消完成",
+          "expected": "两次分别成为完成、未完成",
+          "points": 3
+        },
+        {
+          "name": "仅目标变化",
+          "action": "新增A、B，只完成B",
+          "expected": "B完成、A未完成，标题和行数不变",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T08 或同号教师起始包"
+    },
+    {
+      "number": 10,
+      "title": "删除指定的一条任务",
+      "description": "学习按ID过滤数组；不增加批量删除、确认弹窗等要求。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "目标删除",
+          "action": "A、B、C中删除B",
+          "expected": "B的ID不再出现在页面",
+          "points": 4
+        },
+        {
+          "name": "其余保留",
+          "action": "A完成、B未完成、C未完成时删除B",
+          "expected": "A、C的ID、标题与状态不变",
+          "points": 3
+        },
+        {
+          "name": "同名可分别删除",
+          "action": "新建两个同名A，删除第二个ID",
+          "expected": "仅第二个ID消失，第一条仍在",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T09 或同号教师起始包"
+    },
+    {
+      "number": 11,
+      "title": "刷新后，任务清单还在",
+      "description": "集中学习JSON与localStorage，在所有数据改变后统一保存。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "标题保留",
+          "action": "添加A、B，刷新，再同源重开标签页",
+          "expected": "两条ID和标题均保留",
+          "points": 4
+        },
+        {
+          "name": "状态保留",
+          "action": "A完成、B未完成后刷新及重开",
+          "expected": "状态分别仍为true和false",
+          "points": 3
+        },
+        {
+          "name": "删除保留",
+          "action": "添加A、B，删除A后刷新及重开",
+          "expected": "A不恢复，B仍在",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T10 或同号教师起始包"
+    },
+    {
+      "number": 12,
+      "title": "运行第一个Java程序",
+      "description": "认识JDK、main入口、字符串变量和控制台输出；不在本次引入Web。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "程序启动",
+          "action": "按固定构建与运行命令启动",
+          "expected": "编译成功，进程退出码0，没有异常",
+          "points": 4
+        },
+        {
+          "name": "输出内容",
+          "action": "读取标准输出，姓名取提交表单",
+          "expected": "包含姓名行和任务：学习Java，顺序正确",
+          "points": 3
+        },
+        {
+          "name": "中文正确",
+          "action": "以UTF-8解码标准输出",
+          "expected": "姓名及任务中文完整，不出现替代字符或乱码",
+          "points": 3
+        }
+      ],
+      "fields": [
+        {
+          "key": "javaName",
+          "label": "程序输出的姓名",
+          "example": "小林"
+        }
+      ],
+      "starter": "从空目录开始"
+    },
+    {
+      "number": 13,
+      "title": "让浏览器收到Java返回的内容",
+      "description": "在教师最小Servlet骨架里接触URL、请求参数、响应和UTF-8。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "地址可访问",
+          "action": "GET /api/hello，不传name",
+          "expected": "200，正文为你好，同学",
+          "points": 4
+        },
+        {
+          "name": "中文正确",
+          "action": "GET /api/hello?name=小林",
+          "expected": "200，UTF-8正文为你好，小林",
+          "points": 3
+        },
+        {
+          "name": "参数变化",
+          "action": "GET /api/hello?name=小周",
+          "expected": "200，正文变为你好，小周，不是固定返回小林",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T11 的网页和教师 Servlet 起始包"
+    },
+    {
+      "number": 14,
+      "title": "把网页输入交给Java处理",
+      "description": "首次用fetch发送JSON，Java做非空检查并返回反馈；本项不保存数据库。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "接收正常标题",
+          "action": "POST title为两个空格+完成练习A+两个空格",
+          "expected": "200，data.title为完成练习A",
+          "points": 4
+        },
+        {
+          "name": "后端拒绝空值",
+          "action": "直接POST title为空串及三个空格",
+          "expected": "两种都400，message说明不能为空",
+          "points": 3
+        },
+        {
+          "name": "页面反馈",
+          "action": "页面分别提交整理笔记B与空串",
+          "expected": "成功显示对应标题，失败显示非空错误；不得只弹同一个成功提示",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T13 或同号教师起始包"
+    },
+    {
+      "number": 15,
+      "title": "建立一张SQLite任务表",
+      "description": "只学习数据库文件、建表、插入与查询；不接Java和网页。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "脚本建表",
+          "action": "在全新临时SQLite文件执行初始化SQL",
+          "expected": "无错误，存在tasks表",
+          "points": 4
+        },
+        {
+          "name": "字段符合约定",
+          "action": "PRAGMA table_info(tasks)",
+          "expected": "id为主键，title非空，completed非空且默认0，字段语义符合第三章",
+          "points": 3
+        },
+        {
+          "name": "种子可查询",
+          "action": "SELECT title,completed FROM tasks",
+          "expected": "两条约定标题均存在，状态分别0与1",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T14 或同号教师起始包"
+    },
+    {
+      "number": 16,
+      "title": "把数据库中的任务显示到网页",
+      "description": "首次用JDBC查询多条记录并返回JSON；沿用原生前端。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "来自数据库",
+          "action": "夹具写入随机后缀标题A/B，GET并打开网页",
+          "expected": "接口与页面都出现实际测试库两条记录，ID对应",
+          "points": 4
+        },
+        {
+          "name": "空表正常",
+          "action": "独立空表实例请求并打开页面",
+          "expected": "200且data=[]，页面显示暂无任务，无异常",
+          "points": 3
+        },
+        {
+          "name": "中文及状态",
+          "action": "夹具插入中文标题、一条0一条1",
+          "expected": "API completed为false/true，页面标题和状态逐条一致",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T15 或同号教师起始包"
+    },
+    {
+      "number": 17,
+      "title": "把新任务保存进数据库",
+      "description": "接通POST新增和INSERT参数绑定，保留后端校验；不重复讲整个Java语法。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "新增可重新查到",
+          "action": "页面新增完成练习A，另直接POST含单引号标题",
+          "expected": "各返回实际ID；GET和SQL均有对应原文记录，默认未完成",
+          "points": 4
+        },
+        {
+          "name": "非法不写入",
+          "action": "直接POST空串及空格，比较数据库行数",
+          "expected": "均400，行数及原记录不变",
+          "points": 3
+        },
+        {
+          "name": "重启保留",
+          "action": "新增唯一标题后停止并重新启动同一应用",
+          "expected": "同ID记录经GET和SQL仍存在",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T16 或同号教师起始包"
+    },
+    {
+      "number": 18,
+      "title": "把完成状态保存进数据库",
+      "description": "以ID和目标布尔值更新一条记录；集中练习UPDATE。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "状态变化",
+          "action": "对A PATCH true再false",
+          "expected": "两次200，API与SQL分别为true/1、false/0",
+          "points": 4
+        },
+        {
+          "name": "其他不变",
+          "action": "仅完成A，并对不存在ID发更新",
+          "expected": "B标题状态不变；不存在ID返回404且没有新增",
+          "points": 3
+        },
+        {
+          "name": "重读重启保留",
+          "action": "完成A后重新GET，再重启应用GET",
+          "expected": "A仍完成、B未完成，与数据库一致",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T17 或同号教师起始包"
+    },
+    {
+      "number": 19,
+      "title": "从数据库删除指定任务",
+      "description": "接通DELETE并按ID删除，完成Servlet阶段最小系统。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "目标删除",
+          "action": "DELETE目标A2的ID并GET",
+          "expected": "204；页面、GET及SQL均无A2",
+          "points": 4
+        },
+        {
+          "name": "其他保留",
+          "action": "以两个同名A及B为夹具，只删其中一个A",
+          "expected": "另一A和B的ID、标题、状态不变；重复删除同ID返回404",
+          "points": 3
+        },
+        {
+          "name": "重启不恢复",
+          "action": "删除后重启同一实例再查",
+          "expected": "已删ID仍不存在，保留记录仍在",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T18 或同号教师起始包"
+    },
+    {
+      "number": 20,
+      "title": "用Spring Boot返回任务列表",
+      "description": "只替换后端启动和查询入口；继续使用SQLite、原生页面与已有JDBC查询代码。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "Boot启动",
+          "action": "运行提交的Boot工程，探测HTTP入口",
+          "expected": "进程就绪且任务页可访问；运行日志确认Boot应用已启动",
+          "points": 4
+        },
+        {
+          "name": "查询正确",
+          "action": "夹具SQLite插入两条唯一标题后GET /api/tasks",
+          "expected": "200，ID/标题/状态与SQL一致，空库时data=[]",
+          "points": 3
+        },
+        {
+          "name": "原网页显示",
+          "action": "用原生任务页访问查询接口",
+          "expected": "实际两条数据库记录及状态可见，无需Vue",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T19 或同号教师起始包"
+    },
+    {
+      "number": 21,
+      "title": "用Spring Boot接收新增任务",
+      "description": "迁移POST映射和请求体绑定，复用参数化INSERT与校验。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "正常新增",
+          "action": "页面添加完成练习A；直接POST带单引号标题",
+          "expected": "201，网页显示且SQL按ID存在原文记录",
+          "points": 4
+        },
+        {
+          "name": "非法拒绝",
+          "action": "直接POST空串和三个空格",
+          "expected": "400，提示非空，SQL记录数不变",
+          "points": 3
+        },
+        {
+          "name": "重新查询",
+          "action": "新增后另发GET /api/tasks",
+          "expected": "返回实际新ID、去空格标题和completed=false",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T20 或同号教师起始包"
+    },
+    {
+      "number": 22,
+      "title": "迁移完成和删除操作",
+      "description": "把已会的两个操作迁入Boot；本次重点是映射与路径参数，不新增业务。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "完成及取消",
+          "action": "对A先PATCH true再false",
+          "expected": "两次接口及SQL状态正确，网页同步",
+          "points": 4
+        },
+        {
+          "name": "指定删除",
+          "action": "删除B，再对不存在ID更新和删除",
+          "expected": "B消失；不存在均404，不制造新记录",
+          "points": 3
+        },
+        {
+          "name": "其余不变",
+          "action": "对照C及未选记录快照",
+          "expected": "标题、状态、ID均不变，GET与SQL一致",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T21 或同号教师起始包"
+    },
+    {
+      "number": 23,
+      "title": "连接MySQL并建立任务表",
+      "description": "连接课程MySQL测试实例并用对应类型建表；暂不修改应用连接。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "连接指定库",
+          "action": "使用提交的配置结构和学校注入的测试凭据连接",
+          "expected": "SELECT DATABASE()为分配库，SELECT 1成功",
+          "points": 4
+        },
+        {
+          "name": "结构正确",
+          "action": "空库执行SQL，查询information_schema及SHOW CREATE TABLE",
+          "expected": "tasks存在，主键自增，title容量/非空及状态默认值符合约定",
+          "points": 3
+        },
+        {
+          "name": "记录查询",
+          "action": "SELECT title,completed FROM tasks",
+          "expected": "两条种子标题和0/1正确，无乱码",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T22 或同号教师起始包"
+    },
+    {
+      "number": 24,
+      "title": "让应用改用MySQL保存任务",
+      "description": "替换驱动和连接配置，迁移少量旧数据，保持Boot和原生前端业务不变。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "旧记录迁入",
+          "action": "夹具给两条SQLite源记录，执行提交的迁移步骤",
+          "expected": "MySQL和GET均保留源ID、标题及完成状态",
+          "points": 4
+        },
+        {
+          "name": "新操作写MySQL",
+          "action": "页面新增C、完成C、删除专用记录，SQL独立读取",
+          "expected": "MySQL相应插入/更新/删除正确，未选记录保留",
+          "points": 3
+        },
+        {
+          "name": "重启正确",
+          "action": "停止重启Boot，重新GET及SQL",
+          "expected": "保留记录状态一致，已删不恢复，新记录仍在",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T23 或同号教师起始包"
+    },
+    {
+      "number": 25,
+      "title": "运行Vue，并显示一组任务",
+      "description": "只引入Vue最小工程、响应式数据和列表渲染；本项先不调后端。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "Vue启动",
+          "action": "按锁文件安装并启动开发服务",
+          "expected": "页面可访问，Vue挂载后的任务容器可见",
+          "points": 4
+        },
+        {
+          "name": "多条完整显示",
+          "action": "读取三条课程示例",
+          "expected": "行数3，标题顺序A/B/A，ID独立",
+          "points": 3
+        },
+        {
+          "name": "状态正确",
+          "action": "逐行读取状态",
+          "expected": "false/true/false对应未完成/已完成/未完成",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T24 或同号教师起始包"
+    },
+    {
+      "number": 26,
+      "title": "让Vue显示后端的真实任务",
+      "description": "用onMounted和fetch替换示例数组；只做读取与空列表。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "真实记录显示",
+          "action": "数据库夹具写两条唯一标题，打开Vue页",
+          "expected": "页面ID、标题、状态与API/SQL一致",
+          "points": 4
+        },
+        {
+          "name": "变化后重读",
+          "action": "驱动修改一条后端标题，刷新Vue",
+          "expected": "显示新标题，不继续使用25的固定数组",
+          "points": 3
+        },
+        {
+          "name": "空列表正常",
+          "action": "独立空库实例打开Vue",
+          "expected": "API 200 data=[]，页面暂无任务，无请求失败提示",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T25 或同号教师起始包"
+    },
+    {
+      "number": 27,
+      "title": "在Vue中添加任务",
+      "description": "学习v-model、提交事件与复用加载函数；后端新增逻辑不重写。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "添加显示",
+          "action": "在Vue输入完成练习A并提交一次",
+          "expected": "数据库新增一条、201、页面恰有一个对应新ID",
+          "points": 4
+        },
+        {
+          "name": "空规则有效",
+          "action": "页面提交空格；再直接接口发空格",
+          "expected": "页面不新增且提示；接口400；SQL行数不变",
+          "points": 3
+        },
+        {
+          "name": "刷新保留",
+          "action": "添加整理笔记B后刷新页面",
+          "expected": "同一新ID标题仍显示，SQL存在",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T26 或同号教师起始包"
+    },
+    {
+      "number": 28,
+      "title": "在Vue中完成和删除任务",
+      "description": "Vue事件接入已有PATCH、DELETE，保持状态以服务器结果为准。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "完成及取消",
+          "action": "在Vue对A依次完成、取消",
+          "expected": "每步API和SQL状态对应，页面同步",
+          "points": 4
+        },
+        {
+          "name": "指定删除",
+          "action": "删除B，另保留同名A记录",
+          "expected": "只删B的ID，其他记录及状态不变",
+          "points": 3
+        },
+        {
+          "name": "刷新一致",
+          "action": "保留A完成并删除B后刷新",
+          "expected": "页面记录集与GET/SQL一致，B不恢复",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T27 或同号教师起始包"
+    },
+    {
+      "number": 29,
+      "title": "完成用户注册",
+      "description": "复用表单与写库，增加用户名唯一性和成熟密码编码器；本项不要求登录。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "合法保存",
+          "action": "注册本轮唯一合法用户名，密码Study123!",
+          "expected": "201，SQL有一条用户；password_hash非明文且编码器matches验证正确；响应无密码/摘要",
+          "points": 4
+        },
+        {
+          "name": "重复拒绝",
+          "action": "再注册同一账号一次",
+          "expected": "409，SQL仍一条，原摘要未改变",
+          "points": 3
+        },
+        {
+          "name": "不合规则拒绝",
+          "action": "独立提交abc、1stu_a；合法新账号配123或纯字母abcdefgh",
+          "expected": "均400，每次都无新增用户，页面有对应提示",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T28 或同号教师起始包"
+    },
+    {
+      "number": 30,
+      "title": "完成用户登录",
+      "description": "使用现成安全组件验证密码与建立Session；不提前保护所有任务接口。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "正确登录",
+          "action": "预置stu_a/Study123!通过页面登录",
+          "expected": "login 200，同一会话me 200，页面显示stu_a",
+          "points": 4
+        },
+        {
+          "name": "错误拒绝",
+          "action": "新上下文用stu_a/Bad12345!登录",
+          "expected": "401，me仍401，页面显示凭据错误",
+          "points": 3
+        },
+        {
+          "name": "刷新识别",
+          "action": "正确登录后刷新同一页面",
+          "expected": "me仍200且返回原用户，页面仍显示stu_a",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T29 或同号教师起始包"
+    },
+    {
+      "number": 31,
+      "title": "完成退出登录",
+      "description": "调用后端使Session失效并清理前端身份；用专用会话检查接口验收。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "界面退出",
+          "action": "页面登录后点击退出",
+          "expected": "logout 204，页面显示未登录，刷新仍未登录",
+          "points": 4
+        },
+        {
+          "name": "旧会话失效",
+          "action": "退出前复制Cookie，退出后复用它GET session-check",
+          "expected": "401；me同样401，不能靠浏览器删Cookie假通过",
+          "points": 3
+        },
+        {
+          "name": "可以重新登录",
+          "action": "取匿名新token并再次用正确凭据登录",
+          "expected": "200，me返回正确用户，页面恢复已登录",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T30 或同号教师起始包"
+    },
+    {
+      "number": 32,
+      "title": "限制未登录用户访问任务",
+      "description": "将现有认证保护应用到任务页面和全部任务接口；不增加角色。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "匿名不能读取",
+          "action": "无Cookie GET /api/tasks，并打开任务界面",
+          "expected": "API 401，不返回任务数据；页面显示登录提示",
+          "points": 4
+        },
+        {
+          "name": "匿名不能写",
+          "action": "匿名有效token分别POST、PATCH已有ID、DELETE已有ID",
+          "expected": "均401，SQL前后快照完全不变",
+          "points": 3
+        },
+        {
+          "name": "登录原功能正常",
+          "action": "预置账号登录后依次查、增、切换、删测试任务",
+          "expected": "状态200/201/204符合约定，页面和SQL对应，不影响其他记录",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T31 或同号教师起始包"
+    },
+    {
+      "number": 33,
+      "title": "每个人只查看和操作自己的任务",
+      "description": "增加user_id归属，从服务端当前用户过滤读写；不做多角色管理。",
+      "mode": "script",
+      "nodes": [
+        {
+          "name": "列表各自可见",
+          "action": "A/B分别登录，GET及页面查看各自夹具记录",
+          "expected": "各只含自己的ID，不泄露他人标题或记录",
+          "points": 4
+        },
+        {
+          "name": "新增归属当前人",
+          "action": "A正常新增；再发带B.user_id的新增请求",
+          "expected": "正常新增user_id=A；伪造请求被拒绝或仍属A，绝不属B",
+          "points": 3
+        },
+        {
+          "name": "篡改ID无效",
+          "action": "A PATCH及DELETE B的任务ID，并操作不存在ID",
+          "expected": "均404，B数据库记录标题/状态/归属不变；A自己的操作仍正常",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T32 或同号教师起始包"
+    },
+    {
+      "number": 34,
+      "title": "把项目打包成可发布文件",
+      "description": "认识Vue生产构建与Boot可执行JAR；仅本地发布方式验证，不进入服务器。",
+      "mode": "manual",
+      "nodes": [
+        {
+          "name": "前端产物打开",
+          "action": "关闭开发服务，以dist作为静态根目录访问",
+          "expected": "首页及CSS/JS加载成功，显示正常登录界面",
+          "points": 4
+        },
+        {
+          "name": "后端产物启动",
+          "action": "运行提交JAR，使用测试配置探测auth/csrf与登录",
+          "expected": "可执行JAR启动成功，HTTP正常响应，不依赖IDE",
+          "points": 3
+        },
+        {
+          "name": "基本业务正常",
+          "action": "发布入口登录后新增、切换、删除测试任务",
+          "expected": "页面、API及MySQL结果一致，归属及匿名拦截仍正常",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T33 或同号教师起始包"
+    },
+    {
+      "number": 35,
+      "title": "让服务器显示自己的前端页面",
+      "description": "只练连接、目录、上传和静态发布；暂不要求服务器后端通信成功。",
+      "mode": "manual",
+      "nodes": [
+        {
+          "name": "地址打开",
+          "action": "从验收机请求分配URL",
+          "expected": "200且前端登录界面可见，不是服务器默认欢迎页",
+          "points": 4
+        },
+        {
+          "name": "资源正常",
+          "action": "加载页面并检查引用的CSS/JS与主要静态图片",
+          "expected": "资源成功响应，Vue正常挂载，无资源404",
+          "points": 3
+        },
+        {
+          "name": "更新可见",
+          "action": "先发布v1，再由验收器见证发布v2并刷新",
+          "expected": "同URL可见release-marker从v1变v2，记录两版源码/产物摘要",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T34 或同号教师起始包"
+    },
+    {
+      "number": 36,
+      "title": "用Docker运行后端",
+      "description": "在给定Dockerfile上认识镜像、容器和端口；连接已有教学MySQL，不提前编写完整Compose。",
+      "mode": "manual",
+      "nodes": [
+        {
+          "name": "构建并启动",
+          "action": "从本次JAR构建镜像，运行容器",
+          "expected": "构建成功，容器运行且日志显示Boot就绪，镜像标签关联版本",
+          "points": 4
+        },
+        {
+          "name": "接口访问",
+          "action": "外部请求映射端口auth/csrf，使用预置账号登录并GET me",
+          "expected": "正常响应且me身份正确，说明应用及数据库可用",
+          "points": 3
+        },
+        {
+          "name": "重启仍可用",
+          "action": "docker stop后docker start同一容器，再执行接口检查",
+          "expected": "服务重新就绪，正确凭据仍可登录，响应不是旧进程提供",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T35 或同号教师起始包"
+    },
+    {
+      "number": 37,
+      "title": "用Compose启动完整系统",
+      "description": "用教师模板编排前端、后端和MySQL三个服务；学习服务名、代理、数据卷的当前用法。",
+      "mode": "manual",
+      "nodes": [
+        {
+          "name": "各服务启动",
+          "action": "在独立Compose项目执行约定up命令",
+          "expected": "三个服务均就绪；数据库可连，后端HTTP就绪，前端可访问",
+          "points": 4
+        },
+        {
+          "name": "规定入口通信",
+          "action": "浏览器仅访问前端入口，登录并请求任务列表",
+          "expected": "/api代理到本次后端，身份Cookie有效，不访问开发端口或localhost",
+          "points": 3
+        },
+        {
+          "name": "账号任务可用",
+          "action": "注册唯一账号，登录，新增/完成/删除自己的记录并退出",
+          "expected": "页面、API、MySQL一致；匿名被拒，另一账号不能操作该记录",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T36 或同号教师起始包"
+    },
+    {
+      "number": 38,
+      "title": "重启和更新后，数据仍然保留",
+      "description": "验证数据卷，分别经历普通重启、重建容器和一次页面小更新；不新增业务。",
+      "mode": "manual",
+      "nodes": [
+        {
+          "name": "普通重启保留",
+          "action": "种下账号及A/B后restart，重新登录查询",
+          "expected": "用户可登录，A/B的ID、标题、状态和归属与SQL快照一致",
+          "points": 4
+        },
+        {
+          "name": "重建保留",
+          "action": "记录容器ID，down不删卷再up",
+          "expected": "容器ID变化、同卷恢复；上述账号与任务数据一致",
+          "points": 3
+        },
+        {
+          "name": "更新且保留",
+          "action": "发布T38-v2页面并重建受影响服务",
+          "expected": "新标记可见，旧账号/任务仍一致，旧会话可重新登录",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T37 或同号教师起始包"
+    },
+    {
+      "number": 39,
+      "title": "备份数据，并恢复到新的测试库",
+      "description": "完成一次SQL逻辑备份与独立恢复，核对业务数据；不做生产备份体系。",
+      "mode": "manual",
+      "nodes": [
+        {
+          "name": "备份可用",
+          "action": "从给定源测试库执行备份并解析/试导入SQL",
+          "expected": "非空有效导出，含users/tasks结构与记录，不硬编码恢复到源库",
+          "points": 4
+        },
+        {
+          "name": "新库恢复",
+          "action": "导入全新restore_runId库",
+          "expected": "无错误，能独立查询两表，源库快照未改变",
+          "points": 3
+        },
+        {
+          "name": "内容状态一致",
+          "action": "按ID比较用户/任务字段，并用恢复库临时应用登录查询",
+          "expected": "账号、密码摘要、标题、状态、归属一致，原测试密码可登录，不以行数相同代替内容一致",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T38 或同号教师起始包"
+    },
+    {
+      "number": 40,
+      "title": "给任务增加一个“备注”字段并发布",
+      "description": "综合已有方法，仅增加一个可选文本字段，贯通页面、请求、Java、数据库与部署。",
+      "mode": "manual",
+      "nodes": [
+        {
+          "name": "备注输入保存",
+          "action": "新建含备注的任务，再给已有任务PATCH note=带上教材",
+          "expected": "页面与API/SQL一致；旧任务ID/标题/状态/归属未改变，未填备注为空字符串",
+          "points": 4
+        },
+        {
+          "name": "刷新重启保留",
+          "action": "保存中文备注后刷新并重启应用，重新登录读取",
+          "expected": "同ID的note完整保留，其他字段和他人记录不变",
+          "points": 3
+        },
+        {
+          "name": "发布后可用",
+          "action": "部署迁移与新版产物，从外部URL创建/编辑备注",
+          "expected": "真实部署具备新功能，旧任务仍在，归属权限与匿名限制仍有效",
+          "points": 3
+        }
+      ],
+      "fields": [],
+      "starter": "T39 或同号教师起始包"
+    }
+  ]
+}

@@ -36,7 +36,13 @@ func (a *App) submissionDetail(w http.ResponseWriter, r *http.Request, user int6
 		bad(w, "提交编号无效")
 		return
 	}
-	rows, err := a.DB.QueryContext(r.Context(), submissionSelect+`WHERE s.id=? AND (s.user_id=? OR EXISTS(SELECT 1 FROM users WHERE id=? AND role='SUPERADMIN') OR EXISTS(SELECT 1 FROM mentorships m WHERE m.mentor_id=? AND m.apprentice_id=s.user_id AND m.status='ACTIVE') OR EXISTS(SELECT 1 FROM users reviewer JOIN users student ON student.id=s.user_id WHERE reviewer.id=? AND student.role='EXTERNAL' AND reviewer.role IN ('INTERNAL','TEACHER','SUPERADMIN') AND COALESCE(reviewer.level,0)>COALESCE(student.level,0)) OR s.reviewer_id=?)`, id, user, user, user, user, user)
+	rows, err := a.DB.QueryContext(r.Context(), submissionSelect+`WHERE s.id=? AND (
+		s.user_id=? OR EXISTS(SELECT 1 FROM users WHERE id=? AND role='SUPERADMIN')
+		OR (EXISTS(SELECT 1 FROM course_tasks c WHERE c.task_id=s.task_id) AND EXISTS(SELECT 1 FROM users WHERE id=? AND role='TEACHER'))
+		OR (NOT EXISTS(SELECT 1 FROM course_tasks c WHERE c.task_id=s.task_id) AND (
+			EXISTS(SELECT 1 FROM mentorships m WHERE m.mentor_id=? AND m.apprentice_id=s.user_id AND m.status='ACTIVE')
+			OR EXISTS(SELECT 1 FROM users reviewer JOIN users student ON student.id=s.user_id WHERE reviewer.id=? AND student.role='EXTERNAL' AND reviewer.role IN ('INTERNAL','TEACHER','SUPERADMIN') AND COALESCE(reviewer.level,0)>COALESCE(student.level,0))
+			OR s.reviewer_id=?)))`, id, user, user, user, user, user, user)
 	if err != nil {
 		fail(w)
 		return
@@ -148,6 +154,7 @@ func (a *App) submissionPool(w http.ResponseWriter, r *http.Request, user int64,
 	} else {
 		where = `EXISTS(SELECT 1 FROM users reviewer JOIN users student ON student.id=s.user_id WHERE reviewer.id=? AND reviewer.role IN ('INTERNAL','TEACHER','SUPERADMIN') AND student.role='EXTERNAL' AND ((` + pendingSubmissions + ` AND COALESCE(reviewer.level,0)>COALESCE(student.level,0)) OR s.reviewer_id=reviewer.id))`
 	}
+	where = "(" + where + ") AND NOT EXISTS(SELECT 1 FROM course_tasks c WHERE c.task_id=s.task_id)"
 	a.writeSubmissionPage(w, r, where, []any{user}, queue)
 }
 func (a *App) apprenticeSubmissions(w http.ResponseWriter, r *http.Request, user int64) {
@@ -160,6 +167,16 @@ func (a *App) aiReview(w http.ResponseWriter, r *http.Request, user int64) {
 	id, err := idParam(r)
 	if err != nil {
 		bad(w, "提交编号无效")
+		return
+	}
+	var course bool
+	if err = a.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM user_task_submissions s
+		JOIN course_tasks t ON t.task_id=s.task_id WHERE s.id=? AND s.user_id=?)`, id, user).Scan(&course); err != nil {
+		fail(w)
+		return
+	}
+	if course {
+		bad(w, "本课程的最终结论由教师审核")
 		return
 	}
 	apiKey := os.Getenv("DEEPSEEK_API_KEY")

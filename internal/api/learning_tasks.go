@@ -10,15 +10,20 @@ type learningTask struct {
 	task
 	Status                  string
 	Feedback, ReviewComment sql.NullString
+	Assessment              json.RawMessage
 }
 
 func (t learningTask) response() map[string]any {
-	return map[string]any{
+	result := map[string]any{
 		"id": t.ID, "title": t.Title, "description": nullString(t.Description),
 		"acceptanceCriteria": criteria(t.task), "xpReward": t.XP, "sortOrder": nullInt(t.Order),
 		"submissionStatus": t.Status, "aiFeedback": nullString(t.Feedback),
 		"reviewComment": nullString(t.ReviewComment), "aiReviewEnabled": t.AI != 0,
 	}
+	if len(t.Assessment) > 0 {
+		result["assessment"] = t.Assessment
+	}
+	return result
 }
 
 func awaitingReview(status string) bool {
@@ -50,8 +55,8 @@ func (a *App) learningTasks(ctx context.Context, user int64, levelIDs []int64, r
 		FROM scope LEFT JOIN history h ON h.task_id=scope.id AND h.recent=1
 	)
 	SELECT t.id,t.title,t.description,t.acceptance_criteria,t.xp_reward,t.sort_order,
-	       t.ai_review_enabled,t.is_builtin,t.created_by,t.created_at,t.level_id,p.status,p.feedback,p.comment
-	FROM progress p JOIN tasks t ON t.id=p.id `
+	       t.ai_review_enabled,t.is_builtin,t.created_by,t.created_at,t.level_id,p.status,p.feedback,p.comment,c.spec
+	FROM progress p JOIN tasks t ON t.id=p.id LEFT JOIN course_tasks c ON c.task_id=t.id `
 	if recommend {
 		query += `WHERE p.status<>'APPROVED' ORDER BY p.status IN ('PENDING','AI_REVIEWED'), p.position,t.sort_order,t.id LIMIT 1`
 	} else {
@@ -65,9 +70,13 @@ func (a *App) learningTasks(ctx context.Context, user int64, levelIDs []int64, r
 	out := []learningTask{}
 	for rows.Next() {
 		var t learningTask
+		var assessment sql.NullString
 		if err = rows.Scan(&t.ID, &t.Title, &t.Description, &t.Criteria, &t.XP, &t.Order,
-			&t.AI, &t.Builtin, &t.CreatedBy, &t.CreatedAt, &t.LevelID, &t.Status, &t.Feedback, &t.ReviewComment); err != nil {
+			&t.AI, &t.Builtin, &t.CreatedBy, &t.CreatedAt, &t.LevelID, &t.Status, &t.Feedback, &t.ReviewComment, &assessment); err != nil {
 			return nil, err
+		}
+		if assessment.Valid {
+			t.Assessment = json.RawMessage(assessment.String)
 		}
 		out = append(out, t)
 	}

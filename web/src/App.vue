@@ -69,7 +69,7 @@ const roleName = computed(() => ({ SUPERADMIN: '超级管理员', TEACHER: '教�
 const currentPath = computed(() => ['/map/', '/level/'].some(prefix => route.path.startsWith(prefix)) ? '/learn' : route.path)
 const navGroups = computed(() => [
   { title: '学习空间', links: [
-    { name: '校园树洞课程', path: '/learn', icon: 'm3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2V5Zm6-2v15m6-12v15' }
+    { name: '全栈基础课程', path: '/learn', icon: 'm3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2V5Zm6-2v15m6-12v15' }
   ] },
   { title: '协作', links: [
     { name: authStore.user?.role === 'EXTERNAL' ? '我的提交' : '学习伙伴', path: '/mentorship', icon: 'M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm-9 12v-2a6 6 0 0 1 12 0v2M18 5a3 3 0 0 1 0 6m1 3a4 4 0 0 1 3 4' },
