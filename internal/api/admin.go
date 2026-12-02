@@ -86,6 +86,16 @@ func (a *App) adminSaveLevel(w http.ResponseWriter, r *http.Request, user int64)
 			bad(w, "关卡编号无效")
 			return
 		}
+		var courseLevel bool
+		if err = a.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM course_tasks c
+			JOIN tasks t ON t.id=c.task_id WHERE t.level_id=?)`, targetID).Scan(&courseLevel); err != nil {
+			fail(w)
+			return
+		}
+		if courseLevel {
+			reply(w, 409, nil, "请在课程任务中编辑")
+			return
+		}
 	}
 	if err := validatePrerequisites(a.DB, targetID, v.MapID, v.Prereqs); err != nil {
 		bad(w, err.Error())
@@ -134,20 +144,34 @@ func (a *App) adminSaveTask(w http.ResponseWriter, r *http.Request, user int64) 
 		bad(w, "请选择有效关卡")
 		return
 	}
-	var levelCount int
-	if err := a.DB.QueryRowContext(r.Context(), `SELECT count(*) FROM levels WHERE id=?`, *v.LevelID).Scan(&levelCount); err != nil {
+	var id int64
+	if r.Method != "POST" {
+		var err error
+		id, err = idParam(r)
+		if err != nil {
+			bad(w, "任务编号无效")
+			return
+		}
+	}
+	var levelExists, inCourse bool
+	if err := a.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM levels WHERE id=?),
+		EXISTS(SELECT 1 FROM course_tasks c JOIN tasks t ON t.id=c.task_id WHERE c.task_id=? OR t.level_id=?)`,
+		*v.LevelID, id, *v.LevelID).Scan(&levelExists, &inCourse); err != nil {
 		fail(w)
 		return
 	}
-	if levelCount == 0 {
+	if !levelExists {
 		bad(w, "关卡不存在")
+		return
+	}
+	if inCourse {
+		reply(w, 409, nil, "请在课程任务中编辑")
 		return
 	}
 	if len(v.Criteria) == 0 || string(v.Criteria) == "null" {
 		v.Criteria = []byte("[]")
 	}
 	now := time.Now().In(a.zone).Format("2006-01-02 15:04:05.999999999")
-	var id int64
 	var err error
 	if r.Method == "POST" {
 		res, e := a.DB.ExecContext(r.Context(), `INSERT INTO tasks(title,description,level_id,xp_reward,sort_order,ai_review_enabled,acceptance_criteria,is_builtin,created_by,created_at) VALUES(?,?,?,?,?,?,?,0,?,?)`, v.Title, v.Description, v.LevelID, v.XP, v.Order, v.AI, string(v.Criteria), user, now)
@@ -156,10 +180,7 @@ func (a *App) adminSaveTask(w http.ResponseWriter, r *http.Request, user int64) 
 			id, _ = res.LastInsertId()
 		}
 	} else {
-		id, err = idParam(r)
-		if err == nil {
-			_, err = a.DB.ExecContext(r.Context(), `UPDATE tasks SET title=?,description=?,level_id=?,xp_reward=?,sort_order=?,ai_review_enabled=?,acceptance_criteria=? WHERE id=?`, v.Title, v.Description, v.LevelID, v.XP, v.Order, v.AI, string(v.Criteria), id)
-		}
+		_, err = a.DB.ExecContext(r.Context(), `UPDATE tasks SET title=?,description=?,level_id=?,xp_reward=?,sort_order=?,ai_review_enabled=?,acceptance_criteria=? WHERE id=?`, v.Title, v.Description, v.LevelID, v.XP, v.Order, v.AI, string(v.Criteria), id)
 	}
 	if err != nil {
 		fail(w)
@@ -226,6 +247,16 @@ func (a *App) adminMoveTask(w http.ResponseWriter, r *http.Request, user int64) 
 	var lid, order sql.NullInt64
 	if err = tx.QueryRow(`SELECT level_id,sort_order FROM tasks WHERE id=?`, id).Scan(&lid, &order); err != nil || !lid.Valid || !order.Valid {
 		bad(w, "任务不存在或未设置排序")
+		return
+	}
+	var courseLevel bool
+	if err = tx.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM course_tasks c
+		JOIN tasks t ON t.id=c.task_id WHERE t.level_id=?)`, lid.Int64).Scan(&courseLevel); err != nil {
+		fail(w)
+		return
+	}
+	if courseLevel {
+		reply(w, 409, nil, "课程任务按固定编号排列")
 		return
 	}
 	op, sorting := "<", "DESC"

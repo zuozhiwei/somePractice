@@ -1,5 +1,21 @@
 <template>
-  <div v-if="authStore.token" class="app-layout">
+  <div v-if="authStore.token && route.name === 'learn'" class="study-shell">
+    <a href="#main-content" class="skip-link">跳到主要内容</a>
+    <header class="study-bar">
+      <div class="study-bar-inner">
+        <RouterLink class="study-brand" to="/learn" aria-label="课后工坊 · 学习路线"><TrailMark /><strong>课后工坊</strong></RouterLink>
+        <details ref="studyMenu" class="study-menu" @keydown.esc="closeStudyMenu">
+          <summary><span class="user-avatar">{{ userName.charAt(0).toUpperCase() }}</span><span>{{ userName }}</span></summary>
+          <nav aria-label="工作台">
+            <RouterLink v-for="link in otherLinks" :key="link.path" :to="link.path">{{ link.name }}</RouterLink>
+            <button type="button" @click="logout">退出登录</button>
+          </nav>
+        </details>
+      </div>
+    </header>
+    <main id="main-content" tabindex="-1" class="study-main"><RouterView /></main>
+  </div>
+  <div v-else-if="authStore.token" class="app-layout">
     <a href="#main-content" class="skip-link">跳到主要内容</a>
     <aside class="sidebar" :class="{ 'is-open': menuOpen }" @keydown.esc="closeMenu(true)">
       <header class="sidebar-header">
@@ -64,6 +80,7 @@ const authStore = useAuthStore()
 const chatStore = useChatStore()
 const menuOpen = ref(false)
 const menuButton = ref(null)
+const studyMenu = ref(null)
 const userName = computed(() => authStore.user?.name || authStore.user?.username || '用户')
 const roleName = computed(() => ({ SUPERADMIN: '超级管理员', TEACHER: '教师', INTERNAL: '学员', EXTERNAL: '自主学习' }[authStore.user?.role] || ''))
 const currentPath = computed(() => ['/map/', '/level/'].some(prefix => route.path.startsWith(prefix)) ? '/learn' : route.path)
@@ -83,6 +100,10 @@ const navGroups = computed(() => [
     ] : [])
   ] }
 ])
+const otherLinks = computed(() => navGroups.value.flatMap(group => group.links).filter(link => link.path !== '/learn'))
+function closeStudyMenu() {
+  if (studyMenu.value) studyMenu.value.open = false
+}
 
 function closeMenu(returnFocus = false) {
   if (returnFocus && menuOpen.value) menuButton.value?.focus()
@@ -94,10 +115,26 @@ function logout() {
   authStore.logout()
   router.push('/')
 }
-watch(() => route.fullPath, () => closeMenu())
+watch(() => route.fullPath, () => { closeMenu(); closeStudyMenu() })
 watch(() => authStore.token, token => {
   if (token) {
     chatStore.connect()
   }
 }, { immediate: true })
 </script>
+
+<style scoped>
+.study-shell { min-height:100dvh; }
+.study-bar { position:sticky; z-index:20; top:0; background:#fafbf7; border-bottom:1px solid #dce5d9; }
+.study-bar-inner { max-width:1300px; margin-inline:auto; min-height:56px; padding-inline:clamp(13px,3vw,30px); display:flex; align-items:center; justify-content:space-between; gap:14px; }
+.study-brand { display:flex; align-items:center; gap:8px; text-decoration:none; color:#234b37; }
+.study-brand :deep(svg) { width:30px; height:30px; }
+.study-menu { position:relative; flex:none; }
+.study-menu summary { display:flex; align-items:center; gap:7px; color:#3b5b46; cursor:pointer; max-width:195px; font-size:13px; }
+.study-menu summary > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.study-menu .user-avatar { width:29px; height:29px; border-radius:50%; display:grid; place-items:center; flex:none; background:#e1ece0; color:#285140; }
+.study-menu nav { position:absolute; right:0; top:calc(100% + 7px); display:grid; width:140px; padding:5px; border:1px solid #dce7d9; border-radius:9px; background:white; box-shadow:0 6px 20px #1f45301b; }
+.study-menu nav a,.study-menu nav button { display:block; border:0; border-radius:5px; color:#354f3f; background:transparent; text-decoration:none; text-align:left; padding:7px 9px; cursor:pointer; font:inherit; font-size:13px; }
+.study-menu nav a:hover,.study-menu nav button:hover { background:#eef4eb; }
+.study-main { padding:clamp(15px,3vw,30px); }
+</style>

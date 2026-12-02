@@ -1,1 +1,0 @@
-const l=[{key:"world",label:"世界地图",description:"在地图上探索关卡"},{key:"project",label:"项目路线",description:"查看五个项目的成果与下一项任务"},{key:"story",label:"章节目录",description:"按章节查找关卡"},{key:"tree",label:"技能树",description:"按技能查找练习"},{key:"archive",label:"往期课程",description:"查阅旧教程和历史提交"}];function n(i){var e;return((e=l.find(r=>r.key===i))==null?void 0:e.key)||"world"}export{l as a,n as l};

@@ -1,6 +1,9 @@
 import request from './request'
 
 export const adminApi = {
+  listCourseTasks: () => request.get('/admin/course/tasks'),
+  getCourseTask: id => request.get(`/admin/course/tasks/${id}`),
+  updateCourseTask: (id, data) => request.put(`/admin/course/tasks/${id}`, data),
   // Levels
   listLevels: () => request.get('/admin/levels'),
   getLevel: id => request.get(`/admin/levels/${id}`),

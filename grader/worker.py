@@ -73,13 +73,14 @@ def blocked(evidence):
 
 def run_in_container(claim, archive, image):
     run_id = claim["id"]
-    if not re.fullmatch(r"[0-9a-f]{32}", run_id) or not 6 <= claim["number"] <= 33:
+    if not re.fullmatch(r"[0-9a-f]{32}", run_id) or not 1 <= claim["number"] <= 33:
         return blocked("任务不在已部署的验收规则中")
     if not re.fullmatch(r"[0-9a-f]{64}", claim["digest"]) or hashlib.sha256(archive).hexdigest() != claim["digest"]:
         return blocked("平台下载的源码摘要不匹配，请重新上传")
     if claim["ruleVersion"] != RULES:
         return blocked("验收器的规则版本需升级")
-    job = json.dumps({"id": run_id, "number": claim["number"], "expected": claim.get("expected") or {}},
+    html = claim["number"] == 1 and claim.get("artifactName", "").lower() == "index.html"
+    job = json.dumps({"id": run_id, "number": claim["number"], "expected": claim.get("expected") or {}, "html": html},
                      ensure_ascii=False)
     container = "skilltree-check-" + run_id
     with tempfile.TemporaryDirectory(prefix="skilltree-grader-") as tmp:

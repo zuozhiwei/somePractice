@@ -7,20 +7,20 @@ const routes = [
   { path: '/login', component: () => import('../views/Login.vue'), meta: { guest: true } },
   { path: '/register', component: () => import('../views/Register.vue'), meta: { guest: true } },
   { path: '/forgot-password', component: () => import('../views/ForgotPassword.vue'), meta: { guest: true } },
-  {
-    path: '/learn',
-    component: () => import('../workshop/LearningLayout.vue'),
-    children: [
-      { path: '', name: 'learn', component: () => import('../views/LearnBoard.vue') },
-      { path: '/map/:mapId', component: () => import('../views/MapDetail.vue') },
-      { path: '/level/:id', component: () => import('../views/LevelDetail.vue') }
-    ]
+  { path: '/learn', name:'learn', component: () => import('../views/LearnBoard.vue'),
+    beforeEnter: to => {
+      if (!('view' in to.query) && !('place' in to.query)) return
+      const { view, place, ...query } = to.query
+      if (view === 'archive') query.archive = '1'
+      if (typeof place === 'string' && /^level:\d+$/.test(place)) query.focus = place.split(':')[1]
+      if (typeof place === 'string' && /^hub:\d+$/.test(place)) query.chapter = place.split(':')[1]
+      return { name:'learn', query, hash:to.hash, replace:true }
+    }
   },
-  // 保留原教学链接与学习视图。
-  { path: '/garden', redirect: '/learn?view=world' },
-  { path: '/map', redirect: to => ({ path: '/learn', query: { ...to.query, view: 'story' } }) },
-  { path: '/world', redirect: to => ({ path: '/learn', query: { ...to.query, view: 'world' } }) },
-  { path: '/skill-tree', redirect: to => ({ path: '/learn', query: { ...to.query, view: 'tree' } }) },
+  // Old classroom links enter the same study surface.
+  { path: '/level/:id', redirect: to => ({ name:'learn', query:{ ...to.query, lesson:to.params.id }, hash:to.hash }) },
+  { path: '/map/:mapId', redirect: to => ({ name:'learn', query:{ chapter:to.params.mapId } }) },
+  ...['/garden','/map','/world','/skill-tree'].map(path => ({ path, redirect:'/learn' })),
   { path: '/skill/:id', redirect: to => `/level/${to.params.id}` },
   { path: '/profile', component: () => import('../views/Profile.vue') },
   { path: '/leaderboard', component: () => import('../views/Leaderboard.vue') },
@@ -34,10 +34,11 @@ const router = createRouter({
   routes,
   scrollBehavior(to, from, savedPosition) {
     // Lesson headings are available after the lesson has loaded and Markdown has rendered.
-    if (to.query.guide === '1' && to.hash && /^\/level\/\d+$/.test(to.path)) return
+    if (to.hash === '#task-delivery') return { el:to.hash,top:80 }
+    if (to.query.guide === '1' && to.hash && to.name === 'learn') return
     if (savedPosition) return savedPosition
     if (to.hash === '#project-route' || to.hash === '#stages') return { el: to.hash, top: 20 }
-    if (to.path !== from.path || to.query.view !== from.query.view) return { top: 0 }
+    if (to.path !== from.path || to.query.lesson !== from.query.lesson) return { top: 0 }
   }
 })
 

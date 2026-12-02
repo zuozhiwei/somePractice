@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
@@ -16,30 +17,33 @@ import (
 )
 
 type attempt struct {
-	ID           string                `json:"id"`
-	TaskID       int64                 `json:"taskId"`
-	SubmissionID *int64                `json:"submissionId,omitempty"`
-	ArtifactName string                `json:"artifactName,omitempty"`
-	Digest       string                `json:"digest,omitempty"`
-	Bytes        int64                 `json:"bytes"`
-	Delivery     courseDelivery        `json:"delivery"`
-	State        string                `json:"state"`
-	Report       *assessmentReport     `json:"report,omitempty"`
-	Created      int64                 `json:"created"`
-	Spec         curriculum.Assessment `json:"assessment"`
-	expires      int64
-	owner        int64
+	ID                 string                `json:"id"`
+	TaskID             int64                 `json:"taskId"`
+	SubmissionID       *int64                `json:"submissionId,omitempty"`
+	ReviewStatus       string                `json:"reviewStatus,omitempty"`
+	CanSubmitForReview bool                  `json:"canSubmitForReview"`
+	ArtifactName       string                `json:"artifactName,omitempty"`
+	Digest             string                `json:"digest,omitempty"`
+	Bytes              int64                 `json:"bytes"`
+	Delivery           courseDelivery        `json:"delivery"`
+	State              string                `json:"state"`
+	Report             *assessmentReport     `json:"report,omitempty"`
+	Created            int64                 `json:"created"`
+	Spec               curriculum.Assessment `json:"assessment"`
+	expires            int64
+	owner              int64
 }
 
 const selectAttempt = `SELECT v.id,v.user_id,v.task_id,v.submission_id,v.artifact_name,v.artifact_hash,v.bytes,
-	v.delivery,v.state,v.report,v.created,v.expires,t.spec
-	FROM course_attempts v JOIN course_tasks t ON t.task_id=v.task_id `
+	v.delivery,v.state,v.report,v.created,v.expires,t.spec,COALESCE(s.status,'')
+	FROM course_attempts v JOIN course_tasks t ON t.task_id=v.task_id
+	LEFT JOIN user_task_submissions s ON s.id=v.submission_id `
 
 func scanAttempt(row interface{ Scan(...any) error }) (attempt, error) {
 	var v attempt
 	var delivery, spec string
 	var report sql.NullString
-	err := row.Scan(&v.ID, &v.owner, &v.TaskID, &v.SubmissionID, &v.ArtifactName, &v.Digest, &v.Bytes, &delivery, &v.State, &report, &v.Created, &v.expires, &spec)
+	err := row.Scan(&v.ID, &v.owner, &v.TaskID, &v.SubmissionID, &v.ArtifactName, &v.Digest, &v.Bytes, &delivery, &v.State, &report, &v.Created, &v.expires, &spec, &v.ReviewStatus)
 	if err != nil {
 		return v, err
 	}
@@ -57,7 +61,33 @@ func scanAttempt(row interface{ Scan(...any) error }) (attempt, error) {
 		rep := pendingReport(v.Spec, "script", environmentBlocked, "验收器暂未完成本次运行。可以重试或提交教师。")
 		v.State, v.Report = "READY", &rep
 	}
+	v.CanSubmitForReview = v.canRequestReview()
 	return v, err
+}
+
+func (v attempt) canRequestReview() bool {
+	if v.SubmissionID != nil || v.State != "READY" {
+		return false
+	}
+	if !usesCourseRunner(v.Spec) || v.ArtifactName == "" {
+		return true
+	}
+	if v.Report == nil {
+		return !courseRunnerConfigured()
+	}
+	// Classroom browser checks are feedback only. A teacher can review the
+	// uploaded artifact when there is no server-side evaluator.
+	if v.Report.Source == "browser" {
+		return !courseRunnerConfigured()
+	}
+	blocked := false
+	for _, node := range v.Report.Nodes {
+		if node.Status == failed {
+			return false
+		}
+		blocked = blocked || node.Status == environmentBlocked
+	}
+	return blocked
 }
 
 func loadAssessment(db *sql.DB, r *http.Request, taskID int64) (curriculum.Assessment, error) {
@@ -88,7 +118,7 @@ func (a *App) courseAttempts(w http.ResponseWriter, r *http.Request, user int64)
 		bad(w, "任务编号无效")
 		return
 	}
-	rows, err := a.DB.QueryContext(r.Context(), selectAttempt+"WHERE v.user_id=? AND v.task_id=? AND v.submission_id IS NULL ORDER BY v.created DESC,v.id DESC LIMIT 8", user, taskID)
+	rows, err := a.DB.QueryContext(r.Context(), selectAttempt+"WHERE v.user_id=? AND v.task_id=? ORDER BY v.created DESC,v.rowid DESC LIMIT 8", user, taskID)
 	if err != nil {
 		fail(w)
 		return
@@ -108,6 +138,30 @@ func (a *App) courseAttempts(w http.ResponseWriter, r *http.Request, user int64)
 		return
 	}
 	ok(w, out)
+}
+
+func courseReviewDraftsFull(ctx context.Context, tx *sql.Tx, user, taskID int64) (bool, error) {
+	rows, err := tx.QueryContext(ctx, selectAttempt+`WHERE v.user_id=? AND v.task_id=? AND v.submission_id IS NULL
+		AND (v.state='READY' OR v.expires<=?)`, user, taskID, time.Now().Unix())
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+
+	drafts := 0
+	for rows.Next() {
+		v, err := scanAttempt(rows)
+		if err != nil {
+			return false, err
+		}
+		if v.CanSubmitForReview {
+			drafts++
+			if drafts == 8 {
+				return true, nil
+			}
+		}
+	}
+	return false, rows.Err()
 }
 
 func (a *App) createCourseAttempt(w http.ResponseWriter, r *http.Request, user int64) {
@@ -161,17 +215,16 @@ func (a *App) createCourseAttempt(w http.ResponseWriter, r *http.Request, user i
 		return
 	}
 	defer tx.Rollback()
-	var drafts, queued int
+	var queued int
 	var quota, used int64
 	var approved, archived bool
 	err = tx.QueryRowContext(r.Context(), `SELECT
-		(SELECT count(*) FROM course_attempts WHERE user_id=? AND task_id=? AND submission_id IS NULL),
 		(SELECT count(*) FROM course_attempts WHERE user_id=? AND state IN ('QUEUED','RUNNING') AND expires>?),
 		(SELECT COALESCE(sum(bytes),0) FROM course_attempts WHERE user_id=?),
 		(SELECT COALESCE(sum(bytes),0) FROM course_attempts),
 		EXISTS(SELECT 1 FROM user_task_submissions WHERE user_id=? AND task_id=? AND status='APPROVED'),
-		EXISTS(SELECT 1 FROM course_archive_tasks WHERE task_id=?)`, user, taskID, user, time.Now().Unix(), user, user, taskID, taskID).
-		Scan(&drafts, &queued, &quota, &used, &approved, &archived)
+		EXISTS(SELECT 1 FROM course_archive_tasks WHERE task_id=?)`, user, time.Now().Unix(), user, user, taskID, taskID).
+		Scan(&queued, &quota, &used, &approved, &archived)
 	if err != nil {
 		fail(w)
 		return
@@ -180,9 +233,16 @@ func (a *App) createCourseAttempt(w http.ResponseWriter, r *http.Request, user i
 		reply(w, 409, nil, "本任务已通过或已归档")
 		return
 	}
-	if drafts >= 8 {
-		reply(w, 409, nil, "这里已有 8 个待提交版本。请先删除草稿或选择一个版本提交。")
-		return
+	if state == "READY" {
+		full, err := courseReviewDraftsFull(r.Context(), tx, user, taskID)
+		if err != nil {
+			fail(w)
+			return
+		}
+		if full {
+			reply(w, 409, nil, "这里已有 8 个待提交教师的版本。请先删除草稿或选择一个版本提交。")
+			return
+		}
 	}
 	if state == "QUEUED" && queued >= 4 {
 		reply(w, 429, nil, "已有 4 个版本在验收，请等它们完成后再上传。")
@@ -222,7 +282,9 @@ func (a *App) createCourseAttempt(w http.ResponseWriter, r *http.Request, user i
 		fail(w)
 		return
 	}
-	ok(w, attempt{ID: id, TaskID: taskID, ArtifactName: name, Digest: digest, Bytes: size, Delivery: delivery, State: state, Report: report, Created: now.Unix(), Spec: spec})
+	v := attempt{ID: id, TaskID: taskID, ArtifactName: name, Digest: digest, Bytes: size, Delivery: delivery, State: state, Report: report, Created: now.Unix(), Spec: spec}
+	v.CanSubmitForReview = v.canRequestReview()
+	ok(w, v)
 }
 
 func randomAttemptID() string {
@@ -232,29 +294,29 @@ func randomAttemptID() string {
 }
 
 func initialAssessment(spec curriculum.Assessment, d courseDelivery, file *incomingArtifact) (string, *assessmentReport, error) {
-	switch {
-	case spec.Mode == "manual" || file == nil:
+	if !usesCourseRunner(spec) || file == nil {
 		rep := pendingReport(spec, "manual", notRun, "由教师检查当前交付版本。")
 		return "READY", &rep, nil
-	case spec.Mode == "browser":
-		if len(d.BrowserNodes) == 0 {
-			rep := pendingReport(spec, "browser", notRun, "本次浏览器自测未执行。")
-			return "READY", &rep, nil
-		}
+	}
+	var browserReport *assessmentReport
+	if spec.Mode == "browser" && len(d.BrowserNodes) > 0 {
 		if !digestPattern.MatchString(d.Digest) || file.hash != d.Digest {
 			return "", nil, fmt.Errorf("文件与浏览器自测版本不同，请重新自测")
 		}
-		rep, err := buildReport(spec, "browser", d.BrowserNodes, "", "学员浏览器")
-		return "READY", &rep, err
-	case spec.Mode == "script":
-		if len(os.Getenv("SKILLTREE_GRADER_TOKEN")) >= 32 {
-			return "QUEUED", nil, nil
+		rep, err := buildReport(spec, "browser", d.BrowserNodes, "", "浏览器自测结果，仅供参考")
+		if err != nil {
+			return "", nil, err
 		}
-		rep := pendingReport(spec, "script", environmentBlocked, "本课程后台验收器未连接。可以提交教师继续验收。")
-		return "READY", &rep, nil
-	default:
-		return "", nil, fmt.Errorf("任务验收方式不可用")
+		browserReport = &rep
 	}
+	if courseRunnerConfigured() {
+		return "QUEUED", nil, nil
+	}
+	if browserReport != nil {
+		return "READY", browserReport, nil
+	}
+	rep := pendingReport(spec, "script", environmentBlocked, "本课程后台验收器未连接。可以提交教师继续验收。")
+	return "READY", &rep, nil
 }
 
 func (a *App) ownCourseAttempt(w http.ResponseWriter, r *http.Request, user int64) {
@@ -296,7 +358,7 @@ func removeCourseArtifact(id string) {
 }
 
 func (a *App) retryCourseAttempt(w http.ResponseWriter, r *http.Request, user int64) {
-	if len(os.Getenv("SKILLTREE_GRADER_TOKEN")) < 32 {
+	if !courseRunnerConfigured() {
 		reply(w, 503, nil, "后台验收器未连接，可以提交教师")
 		return
 	}
@@ -306,8 +368,9 @@ func (a *App) retryCourseAttempt(w http.ResponseWriter, r *http.Request, user in
 		SET state='QUEUED',report=NULL,expires=?,lease=NULL
 		WHERE id=? AND user_id=? AND submission_id IS NULL AND artifact_name<>''
 			AND (state='READY' OR expires<=?)
-			AND task_id IN (SELECT task_id FROM course_tasks WHERE json_extract(spec,'$.mode')='script')
+			AND task_id IN (SELECT task_id FROM course_tasks WHERE number BETWEEN 1 AND 33 AND json_extract(spec,'$.mode') IN ('browser','script'))
 			AND NOT EXISTS(SELECT 1 FROM course_archive_tasks old WHERE old.task_id=course_attempts.task_id)
+			AND NOT EXISTS(SELECT 1 FROM user_task_submissions done WHERE done.user_id=course_attempts.user_id AND done.task_id=course_attempts.task_id AND done.status='APPROVED')
 			AND (SELECT count(*) FROM course_attempts q WHERE user_id=? AND state IN ('RUNNING','QUEUED') AND expires>?)<4`,
 		now.Add(15*time.Minute).Unix(), id, user, now.Unix(), user, now.Unix())
 	if err != nil {
@@ -341,15 +404,12 @@ func (a *App) submitCourseAttempt(w http.ResponseWriter, r *http.Request, user i
 		serveAttempt(w, v, err)
 		return
 	}
-	if v.State != "READY" && !input.SubmitForManual {
-		reply(w, 409, nil, "验收正在进行，可等待结果或提交教师核验")
+	if !v.canRequestReview() {
+		reply(w, 409, nil, "当前版本需要完成自动验收。测试失败时请修正作品并重新提交。")
 		return
 	}
 	var approved, archived bool
-	var levelID int64
-	err = tx.QueryRowContext(r.Context(), `SELECT level_id,
-		EXISTS(SELECT 1 FROM user_task_submissions WHERE user_id=? AND task_id=t.id AND status='APPROVED'),
-		EXISTS(SELECT 1 FROM course_archive_tasks WHERE task_id=t.id) FROM tasks t WHERE id=?`, user, v.TaskID).Scan(&levelID, &approved, &archived)
+	approved, archived, err = courseSubmissionUnavailable(r.Context(), tx, v)
 	if err != nil {
 		fail(w)
 		return
@@ -358,39 +418,11 @@ func (a *App) submitCourseAttempt(w http.ResponseWriter, r *http.Request, user i
 		reply(w, 409, nil, "本任务已通过或已归档")
 		return
 	}
-	stamp := time.Now().In(a.zone).Format("2006-01-02 15:04:05.999999999")
-	_, err = tx.ExecContext(r.Context(), `INSERT INTO user_level_progress(level_id,user_id,status,progress,xp_earned,started_at)
-		VALUES(?,?,'LEARNING',1,0,?) ON CONFLICT(level_id,user_id)
-		DO UPDATE SET status=CASE WHEN status='LOCKED' THEN 'LEARNING' ELSE status END,started_at=COALESCE(started_at,excluded.started_at)`, levelID, user, stamp)
-	if err != nil {
-		fail(w)
-		return
-	}
-	text := fmt.Sprintf("T%02d · %s\n起始版本 %s", v.Spec.Number, v.Delivery.Version, v.Delivery.Starter)
-	if v.ArtifactName != "" {
-		text += "\n源码包 " + v.ArtifactName + "\nSHA-256 " + v.Digest
-	}
-	if v.Delivery.Commit != "" {
-		text += "\n仓库 " + v.Delivery.RepoURL + "\n提交 " + v.Delivery.Commit
-	}
-	var newID int64
-	err = tx.QueryRowContext(r.Context(), `INSERT INTO user_task_submissions(user_id,task_id,submission_data,status,submitted_at,ai_review_count)
-		VALUES(?,?,?,'PENDING',?,0) RETURNING id`, user, v.TaskID, text, stamp).Scan(&newID)
-	if err != nil {
-		fail(w)
-		return
-	}
 	if v.Report == nil {
 		rep := pendingReport(v.Spec, "manual", notRun, "已提交教师核验。后台验收未完成。")
 		v.Report = &rep
 	}
-	report, err := json.Marshal(v.Report)
-	if err != nil {
-		fail(w)
-		return
-	}
-	_, err = tx.ExecContext(r.Context(), `UPDATE course_attempts SET submission_id=?,report=?,state='READY',lease=NULL WHERE id=?`, newID, string(report), id)
-	if err != nil {
+	if err = a.recordCourseSubmission(r.Context(), tx, &v, "PENDING"); err != nil {
 		fail(w)
 		return
 	}
@@ -398,8 +430,77 @@ func (a *App) submitCourseAttempt(w http.ResponseWriter, r *http.Request, user i
 		fail(w)
 		return
 	}
-	v.SubmissionID, v.State = &newID, "READY"
 	ok(w, v)
+}
+
+func courseSubmissionUnavailable(ctx context.Context, tx *sql.Tx, v attempt) (approved, archived bool, err error) {
+	err = tx.QueryRowContext(ctx, `SELECT
+		EXISTS(SELECT 1 FROM user_task_submissions WHERE user_id=? AND task_id=? AND status='APPROVED'),
+		EXISTS(SELECT 1 FROM course_archive_tasks WHERE task_id=?)`, v.owner, v.TaskID, v.TaskID).Scan(&approved, &archived)
+	return
+}
+
+func (a *App) recordCourseSubmission(ctx context.Context, tx *sql.Tx, v *attempt, status string) error {
+	var levelID int64
+	var xp int
+	var alreadyGranted bool
+	err := tx.QueryRowContext(ctx, `SELECT level_id,xp_reward,
+		EXISTS(SELECT 1 FROM user_task_submissions WHERE user_id=? AND task_id=tasks.id AND xp_granted=1)
+		FROM tasks WHERE id=?`, v.owner, v.TaskID).Scan(&levelID, &xp, &alreadyGranted)
+	if err != nil {
+		return err
+	}
+	stamp := time.Now().In(a.zone).Format("2006-01-02 15:04:05.999999999")
+	text := fmt.Sprintf("T%02d · %s\n起始版本 %s", v.Spec.Number, v.Delivery.Version, v.Delivery.Starter)
+	if v.ArtifactName != "" {
+		text += "\n源码包 " + v.ArtifactName + "\nSHA-256 " + v.Digest
+	}
+	if v.Delivery.Commit != "" {
+		text += "\n仓库 " + v.Delivery.RepoURL + "\n提交 " + v.Delivery.Commit
+	}
+	var reviewedAt, comment, grant any
+	if status == "APPROVED" {
+		reviewedAt, comment, grant = stamp, "后台测试用例全部通过", !alreadyGranted
+	}
+	var newID int64
+	err = tx.QueryRowContext(ctx, `INSERT INTO user_task_submissions(user_id,task_id,submission_data,status,submitted_at,ai_review_count,reviewed_at,review_comment,xp_granted)
+		VALUES(?,?,?,?,?,0,?,?,?) RETURNING id`, v.owner, v.TaskID, text, status, stamp, reviewedAt, comment, grant).Scan(&newID)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO user_level_progress(level_id,user_id,status,progress,xp_earned,started_at)
+		VALUES(?,?,'LEARNING',1,0,?) ON CONFLICT(level_id,user_id)
+		DO UPDATE SET status=CASE WHEN status='LOCKED' THEN 'LEARNING' ELSE status END,started_at=COALESCE(started_at,excluded.started_at)`, levelID, v.owner, stamp)
+	if err != nil {
+		return err
+	}
+	if status == "APPROVED" {
+		if !alreadyGranted {
+			if _, err = tx.ExecContext(ctx, `UPDATE users SET total_xp=total_xp+? WHERE id=?`, xp, v.owner); err != nil {
+				return err
+			}
+		}
+		if err = updateProgress(ctx, tx, v.owner, levelID, stamp); err != nil {
+			return err
+		}
+		if err = completeLevel(ctx, tx, v.owner, levelID, stamp); err != nil {
+			return err
+		}
+	}
+	v.SubmissionID, v.ReviewStatus, v.CanSubmitForReview = &newID, status, false
+	return updateCourseAttemptResult(ctx, tx, v)
+}
+
+func updateCourseAttemptResult(ctx context.Context, tx *sql.Tx, v *attempt) error {
+	raw, err := json.Marshal(v.Report)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE course_attempts SET submission_id=?,report=?,state='READY',lease=NULL WHERE id=?`, v.SubmissionID, string(raw), v.ID)
+	if err == nil {
+		v.State = "READY"
+	}
+	return err
 }
 
 func (a *App) submissionAssessment(w http.ResponseWriter, r *http.Request, user int64) {

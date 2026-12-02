@@ -18,7 +18,11 @@
         </li>
       </ol>
     </details>
+    <BilibiliPlayer v-if="mainVideo" :key="mainVideo.embedUrl" :video="mainVideo" />
     <div ref="article" class="markdown-body" @click="followLessonLink" v-html="renderedMarkdown"></div>
+    <Teleport v-for="entry in lessonVideos" :key="entry.id" :to="entry.target">
+      <BilibiliPlayer :video="entry.video" :label="entry.label" />
+    </Teleport>
     <div v-if="plantumlSrc" class="plantuml-block">
       <h4>PlantUML 图表</h4>
       <img :src="plantumlSrc" alt="本节教程的 PlantUML 图表" loading="lazy" />
@@ -27,15 +31,20 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted, watch, useId } from 'vue'
+import { computed, ref, shallowRef, onMounted, watch, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import 'highlight.js/styles/github.css'
 import { splitPlatformSections, markdownForPlatform } from '../workshop/lessonPlatforms'
 import { lessonPlatform, setLessonPlatform } from '../workshop/lessonPreference'
+import BilibiliPlayer from './BilibiliPlayer.vue'
+import { bilibiliVideo } from './bilibiliVideo'
 
-const props = defineProps({ content: String, showOutline: Boolean, sectionAnchor: String })
+const props = defineProps({ content: String, showOutline: Boolean, sectionAnchor: String, videoUrl: String })
+const mainVideo = computed(() => bilibiliVideo(props.videoUrl))
+const lessonVideos = shallowRef([])
+let videoId = 0
 
 const platformGroup = useId()
 const sections = computed(() => splitPlatformSections(props.content || ''))
@@ -150,6 +159,22 @@ async function highlightCode() {
     }
   } catch { /* The sanitized code remains readable if the optional highlighting chunk fails. */ }
 }
+function replaceVideoParagraphs() {
+  const videos = []
+  for (const paragraph of article.value?.querySelectorAll('p') || []) {
+    const link = paragraph.firstElementChild
+    if (!link?.matches('a[href]') || paragraph.children.length !== 1
+      || paragraph.textContent.trim() !== link.textContent.trim()) continue
+    const video = bilibiliVideo(link.getAttribute('href'))
+    if (!video) continue
+    const text = link.textContent.trim()
+    const target = document.createElement('div')
+    paragraph.replaceWith(target)
+    videos.push({ id: ++videoId, target, video, label: bilibiliVideo(text) ? '' : text })
+  }
+  lessonVideos.value = videos
+}
+
 function prepareArticle() {
   for (const link of article.value?.querySelectorAll('a[href]') || []) {
     if (['http:', 'https:'].includes(link.protocol) && link.origin !== window.location.origin) {
@@ -157,6 +182,7 @@ function prepareArticle() {
       link.rel = 'noopener noreferrer'
     }
   }
+  replaceVideoParagraphs()
   highlightCode()
   scrollToSection()
 }

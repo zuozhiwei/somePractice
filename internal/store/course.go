@@ -24,6 +24,11 @@ const CourseSchema = `
 		reviewer_guide TEXT NOT NULL,
 		UNIQUE(edition,number)
 	);
+	CREATE TABLE IF NOT EXISTS course_task_content (
+		task_id INTEGER PRIMARY KEY REFERENCES course_tasks(task_id) ON DELETE CASCADE,
+		submission_requirements TEXT NOT NULL,
+		video_url TEXT NOT NULL DEFAULT ''
+	);
 	CREATE TABLE IF NOT EXISTS course_attempts (
 		id TEXT PRIMARY KEY,
 		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -63,11 +63,17 @@ def user_env(cwd, extra=None):
     }
 
 
-def unpack(archive):
+def unpack(archive, html=False):
     CHECKER.mkdir(mode=0o700,exist_ok=True)
     root = WORK / "source"
     root.mkdir(mode=0o750)
     os.chown(root, STUDENT, STUDENT)
+    if html:
+        data = archive.read_bytes()
+        if not data or len(data) > 16 * 1024 * 1024:
+            raise SetupError("首页文件为空或过大")
+        (root / "index.html").write_bytes(data)
+        return root
     copied = 0
     seen = set()
     try:

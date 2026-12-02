@@ -2,16 +2,25 @@ package api
 
 import (
 	"database/sql"
-	"encoding/json"
 	"net/http"
 	"os"
 	"strings"
 	"time"
+
+	"skilltree-go/internal/curriculum"
 )
+
+func courseRunnerConfigured() bool {
+	return len(os.Getenv("SKILLTREE_GRADER_TOKEN")) >= 32
+}
+
+func usesCourseRunner(spec curriculum.Assessment) bool {
+	return spec.Number >= 1 && spec.Number <= 33 && (spec.Mode == "browser" || spec.Mode == "script")
+}
 
 func runnerAuthorized(w http.ResponseWriter, r *http.Request) bool {
 	token := os.Getenv("SKILLTREE_GRADER_TOKEN")
-	if len(token) < 32 {
+	if !courseRunnerConfigured() {
 		reply(w, 503, nil, "后台验收器未配置")
 		return false
 	}
@@ -45,8 +54,9 @@ func (a *App) runnerClaim(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	var id string
-	err = tx.QueryRowContext(r.Context(), `SELECT v.id FROM course_attempts v
+	err = tx.QueryRowContext(r.Context(), `SELECT v.id FROM course_attempts v JOIN course_tasks t ON t.task_id=v.task_id
 		WHERE v.state='QUEUED' AND v.expires>? AND v.submission_id IS NULL AND
+			v.artifact_name<>'' AND t.number BETWEEN 1 AND 33 AND json_extract(t.spec,'$.mode') IN ('browser','script') AND
 			NOT EXISTS(SELECT 1 FROM course_archive_tasks b WHERE b.task_id=v.task_id)
 		ORDER BY v.created,v.rowid LIMIT 1`, now.Unix()).Scan(&id)
 	if err == sql.ErrNoRows {
@@ -129,7 +139,11 @@ func (a *App) runnerReport(w http.ResponseWriter, r *http.Request) {
 		fail(w)
 		return
 	}
-	if v.Digest != input.Digest || v.Spec.Version != input.Version {
+	if !usesCourseRunner(v.Spec) || v.ArtifactName == "" {
+		reply(w, 409, nil, "本任务不适用自动验收")
+		return
+	}
+	if !digestPattern.MatchString(v.Digest) || v.Digest != input.Digest || v.Spec.Version != input.Version {
 		bad(w, "作品摘要或规则版本不匹配")
 		return
 	}
@@ -138,12 +152,24 @@ func (a *App) runnerReport(w http.ResponseWriter, r *http.Request) {
 		bad(w, err.Error())
 		return
 	}
-	raw, err := json.Marshal(rep)
+	approved, archived, err := courseSubmissionUnavailable(r.Context(), tx, v)
 	if err != nil {
 		fail(w)
 		return
 	}
-	if _, err = tx.ExecContext(r.Context(), `UPDATE course_attempts SET state='READY',lease=NULL,report=? WHERE id=?`, string(raw), id); err != nil {
+	if archived {
+		reply(w, 409, nil, "本任务已归档")
+		return
+	}
+	v.Report = &rep
+	v.State = "READY"
+	if !approved && rep.Score != nil && *rep.Score == 10 {
+		err = a.recordCourseSubmission(r.Context(), tx, &v, "APPROVED")
+	} else {
+		err = updateCourseAttemptResult(r.Context(), tx, &v)
+		v.CanSubmitForReview = !approved && v.canRequestReview()
+	}
+	if err != nil {
 		fail(w)
 		return
 	}
@@ -151,5 +177,5 @@ func (a *App) runnerReport(w http.ResponseWriter, r *http.Request) {
 		fail(w)
 		return
 	}
-	ok(w, nil)
+	ok(w, v)
 }

@@ -4,6 +4,7 @@ from pymysql import Error as MySQLError
 import observations as observation
 from api_rules import hello_rules, task_rules, vue_rules
 from account_rules import account_rules
+from intro_rules import intro_rules
 from observations import (page_at, rows, snapshot_page, enter_title, change_state, delete, shows_empty_error)
 import json
 import os
@@ -26,6 +27,9 @@ def nodes_for(number, root, expected, browser, suffix):
     fixture = [(114, unique(TITLE_A), False), (237, unique(TITLE_B), True)]
     with contextlib.ExitStack() as stack:
         stack.callback(rt.close)
+        if number <= 5:
+            rt.front = stack.enter_context(static_root(root))
+            return apply_nodes(intro_rules(number,browser,rt.front,expected))
         if number <= 11:
             front = root / "frontend" if (root / "frontend").is_dir() else root
             rt.front = stack.enter_context(static_root(front))
@@ -282,7 +286,7 @@ def mysql_rules(rt, root):
 
 def grade(job, archive=Path("/input/submission.zip")):
     try:
-        source=unpack(archive)
+        source=unpack(archive, html=job.get("html") is True and job["number"]==1)
         number=job["number"]
         if number in (12,15,23):
             outcomes=nodes_for(number,source,job["expected"],None,job["id"][:8])

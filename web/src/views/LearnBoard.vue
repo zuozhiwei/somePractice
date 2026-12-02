@@ -1,132 +1,146 @@
 <template>
-  <div v-if="view === 'project'" class="learn-page project-page">
-    <section class="project-hero" aria-labelledby="project-title">
-      <div class="project-copy">
-        <div class="project-label"><span></span> 全栈实战项目</div>
-        <h1 id="project-title">Web 全栈开发基础</h1>
-        <p>从个人介绍网页开始，逐步做出有账号的任务清单。40 次交付带你走完页面、后端、数据库和发布。</p>
-        <div class="project-actions">
-          <RouterLink v-if="nextLevel" class="workshop-button warm" :to="'/level/' + nextLevel">
-            {{ store.completedLevels ? '继续我的项目' : '开始任务 01' }} <ArrowRight aria-hidden="true" />
-          </RouterLink>
-          <RouterLink v-else-if="store.progress && store.totalLevels && store.completedLevels === store.totalLevels"
-                      class="workshop-button warm" :to="{ path: '/learn', query: { view: 'project' }, hash: '#stages' }">
-            回顾项目 <ArrowRight aria-hidden="true" />
-          </RouterLink>
-          <button v-else-if="loadFailed" type="button" class="workshop-button warm" @click="load">重试加载进度</button>
-          <RouterLink v-else class="workshop-button warm" to="/learn?view=story">
-            查看章节 <ArrowRight aria-hidden="true" />
-          </RouterLink>
-        </div>
+  <CourseLesson v-if="lessonId" :key="lessonId" :lesson-id="lessonId" />
+  <div v-else class="learning-home">
+    <header class="route-hero">
+      <div>
+        <h1>Web 全栈开发基础</h1>
+        <p>从第一张网页做到自己可以发布的系统。</p>
+        <RouterLink v-if="upNext" class="continue" :to="lessonLink(upNext.id)">继续学习 <ArrowRight aria-hidden="true" /></RouterLink>
       </div>
-      <div class="project-art"><StudioIllustration sizes="(max-width: 610px) 100vw, (max-width: 768px) 48vw, (max-width: 1690px) calc((100vw - 270px) / 2), 680px" priority="high" /></div>
+      <div v-if="total" class="course-progress">
+        <div><span>课程进度</span><strong>{{ completed }} / {{ total }} 项</strong></div>
+        <progress :value="completed" :max="total" aria-label="课程进度" />
+      </div>
+    </header>
+
+    <p v-if="loading" class="path-state" role="status">正在加载学习路线…</p>
+    <p v-else-if="error" class="path-state" role="alert">暂时无法加载学习路线。<button type="button" @click="load">重试</button></p>
+    <p v-else-if="!chapters.length" class="path-state">课程尚未发布。</p>
+
+    <section v-for="(chapter,index) in chapters" :key="chapter.id" :id="'chapter-' + chapter.id"
+             class="chapter" :class="colors[index % colors.length]" :aria-labelledby="'title-' + chapter.id">
+      <header class="chapter-head">
+        <div>
+          <p>项目 {{ index + 1 }}</p>
+          <h2 :id="'title-' + chapter.id">{{ chapter.name }}</h2>
+          <span v-if="chapter.description">{{ chapter.description }}</span>
+        </div>
+        <span class="chapter-count" :aria-label="'已完成 ' + chapter.levelsCompleted + ' 项'">{{ chapter.levelsCompleted }} / {{ chapter.levels.length }}</span>
+      </header>
+      <ol class="path-steps">
+        <li v-for="(lesson,position) in chapter.levels" :key="lesson.id" :id="'lesson-' + lesson.id"
+            :class="{ current:upNext?.id === lesson.id, done:lesson.status === 'COMPLETED', locked:lesson.status === 'LOCKED' }">
+          <component :is="lesson.status === 'LOCKED' ? 'div' : RouterLink"
+                     :to="lesson.status === 'LOCKED' ? undefined : lessonLink(lesson.id)" class="step">
+            <span class="step-icon" aria-hidden="true">
+              <Check v-if="lesson.status === 'COMPLETED'" />
+              <Lock v-else-if="lesson.status === 'LOCKED'" />
+              <span v-else>{{ formatNumber(lesson.levelNumber || position + 1) }}</span>
+            </span>
+            <span class="step-name">
+              <strong>{{ lesson.name }}</strong>
+              <small v-if="upNext?.id === lesson.id">下一项</small>
+              <small v-else-if="lesson.status === 'LOCKED'">完成前置任务后解锁</small>
+              <span v-else-if="lesson.status === 'COMPLETED'" class="sr-only">已通过</span>
+            </span>
+            <ArrowRight v-if="lesson.status !== 'LOCKED'" class="step-arrow" aria-hidden="true" />
+          </component>
+        </li>
+      </ol>
     </section>
 
-    <div v-if="store.progress && store.totalLevels" class="project-summary">
-      <section class="resume-card" aria-labelledby="resume-title">
-        <span class="resume-icon"><Flag aria-hidden="true" /></span>
-        <div>
-          <p>{{ current ? '下一步' : store.completedLevels === store.totalLevels ? '课程已完成' : '学习进度' }}</p>
-          <h2 id="resume-title">{{ current?.currentLevelName || (store.completedLevels === store.totalLevels ? '全部关卡已通过' : '在章节目录查看解锁条件') }}</h2>
-        </div>
-        <RouterLink v-if="current" :to="'/map/' + current.id" class="resume-link" :aria-label="'查看章节 ' + current.name">
-          {{ current.name }} <ArrowRight aria-hidden="true" />
-        </RouterLink>
-      </section>
-      <section class="progress-card" aria-label="项目进度">
-        <div><strong>已完成</strong><span><b>{{ store.completedLevels }}</b> / {{ store.totalLevels }} 关</span></div>
-        <progress :value="store.completedLevels" :max="store.totalLevels" aria-label="已完成关卡"></progress>
-      </section>
-    </div>
-
-    <section id="stages" class="learn-stages" aria-labelledby="stages-title">
-      <div class="stages-heading">
-        <div>
-          <h2 id="stages-title">项目路线</h2>
-          <p>每项提交一个可运行版本。自动验收给出功能完成度，教师审核决定是否通过。</p>
-        </div>
-        <RouterLink class="text-link" to="/learn?view=story">全部章节 <ArrowRight aria-hidden="true" /></RouterLink>
-      </div>
-      <p v-if="loadFailed" class="route-message" role="status">进度暂时无法加载，下面仍可查看项目路线。</p>
-      <p v-else-if="store.progress && !chapters?.length" class="route-message">课程尚未发布，下面是项目路线预览。</p>
-      <ProjectStages :chapters="chapters?.length ? chapters : undefined" :current-id="current?.id" />
-    </section>
-  </div>
-
-  <div v-else class="learn-page">
-    <component :is="currentComponent" :key="view" />
+    <details v-if="!loading && !error" class="archive-entry" :open="showArchive" @toggle="showArchive = $event.currentTarget.open">
+      <summary>往期课程</summary>
+      <CourseArchive v-if="showArchive" />
+    </details>
   </div>
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { ArrowRight, Flag } from '@element-plus/icons-vue'
-import { learningView } from '../workshop/learningViews'
-import { useMapStore } from '../store/map'
-import ProjectStages from '../workshop/ProjectStages.vue'
-import StudioIllustration from '../workshop/StudioIllustration.vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { ArrowRight, Check, Lock } from '@element-plus/icons-vue'
+import { mapsApi } from '../api/maps'
 
+const CourseLesson = defineAsyncComponent(() => import('../course/CourseLesson.vue'))
+const CourseArchive = defineAsyncComponent(() => import('../course/CourseArchive.vue'))
 const route = useRoute()
-const store = useMapStore()
-const loadFailed = ref(false)
-const components = {
-  world: defineAsyncComponent(() => import('./WorldMap.vue')),
-  story: defineAsyncComponent(() => import('./MapBoard.vue')),
-  tree: defineAsyncComponent(() => import('./SkillTree.vue')),
-  archive: defineAsyncComponent(() => import('../course/CourseArchive.vue'))
+const lessonId = computed(() => typeof route.query.lesson === 'string' && /^\d+$/.test(route.query.lesson) ? route.query.lesson : null)
+const chapters = ref([])
+const loading = ref(false)
+const error = ref(false)
+const showArchive = ref(false)
+const colors = ['sage', 'blue', 'amber', 'plum', 'teal']
+const lessons = computed(() => chapters.value.flatMap(chapter => chapter.levels))
+const total = computed(() => lessons.value.length)
+const completed = computed(() => lessons.value.filter(lesson => lesson.status === 'COMPLETED').length)
+const upNext = computed(() => lessons.value.find(lesson => !['LOCKED','COMPLETED'].includes(lesson.status)))
+const formatNumber = n => String(n).padStart(2, '0')
+const lessonLink = id => ({ name:'learn', query:{ lesson:id } })
+let generation = 0
+
+async function alignRoute() {
+  await nextTick()
+  if (lessonId.value) return
+  const id = route.query.chapter ? 'chapter-' + route.query.chapter : route.query.focus ? 'lesson-' + route.query.focus : ''
+  if (id) document.getElementById(id)?.scrollIntoView({ block:'start' })
 }
-const view = computed(() => learningView(route.query.view))
-const currentComponent = computed(() => components[view.value])
-const chapters = computed(() => store.progress?.maps)
-const current = computed(() => chapters.value?.find(chapter => chapter.currentLevelId))
-const nextLevel = computed(() => current.value?.currentLevelId)
 
 async function load() {
-  loadFailed.value = false
-  loadFailed.value = !(await store.fetchProgress())
+  const job = ++generation
+  loading.value = true
+  error.value = false
+  try {
+    const { data } = await mapsApi.atlas()
+    if (job === generation) chapters.value = data.data.chapters
+  } catch {
+    if (job === generation) error.value = true
+  } finally {
+    if (job === generation) {
+      loading.value = false
+      alignRoute()
+    }
+  }
 }
-watch(view, value => { if (value === 'project') load() }, { immediate: true })
+
+watch(lessonId, id => { if (!id) load() }, { immediate:true })
+watch(() => [route.query.chapter,route.query.focus], alignRoute)
+watch(() => route.query.archive, value => { if (value === '1') showArchive.value = true }, { immediate:true })
 </script>
 
 <style scoped>
-.learn-page { min-width: 0; }
-.project-page { max-width: 1390px; margin-inline: auto; }
-.project-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); min-height: 295px; color: #fff9e8; background: #1c4337; border-radius: 20px; overflow: hidden; }
-.project-copy { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(25px, 3.6vw, 45px); }
-.project-label { display: inline-flex; gap: 8px; align-items: center; color: #e4e8cb; font-size: 12px; font-weight: 650; letter-spacing: .11em; }
-.project-label span { width: 7px; height: 7px; background: #f3d578; border-radius: 50%; }
-.project-hero h1 { margin: 9px 0 12px; font-size: clamp(36px, 4.4vw, 62px); line-height: 1.15; letter-spacing: -.065em; }
-.project-hero p { font-size: 15px; line-height: 1.75; color: #e2ebdc; max-width: 29em; }
-.project-actions { display: flex; margin-top: 23px; }
-.project-art { position: relative; background: #d6ac66; }
-.project-art { --studio-position: center 53%; }
-.project-summary { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; margin-top: 14px; }
-.resume-card, .progress-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 14px; padding: 14px 16px; }
-.resume-card { display: flex; gap: 12px; align-items: center; }
-.resume-icon { width: 40px; height: 40px; border-radius: 11px; flex: none; display: grid; place-items: center; background: #e7edde; color: #325c4a; }
-.resume-icon svg { width: 19px; height: 19px; }
-.resume-card h2 { font-size: 15px; line-height: 1.45; }
-.resume-card p { color: var(--color-text-secondary); font-size: 12px; margin-bottom: 3px; }
-.resume-link { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: var(--color-primary); min-height: 38px; text-decoration: none; font-size: 13px; text-align: end; }
-.resume-link:hover { text-decoration: underline; }
-.resume-link svg { width: 14px; height: 14px; flex: none; }
-.progress-card { display: flex; flex-direction: column; justify-content: center; gap: 9px; }
-.progress-card div { display: flex; justify-content: space-between; align-items: end; gap: 10px; font-size: 13px; }
-.progress-card span { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
-.progress-card b { color: var(--color-text); font-size: 17px; }
-.progress-card progress { width: 100%; height: 6px; accent-color: #3c6a50; }
-.learn-stages { margin-top: 27px; scroll-margin-top: 75px; }
-.stages-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 5px 14px; margin-bottom: 14px; }
-.stages-heading h2 { font-size: clamp(23px, 2.2vw, 30px); line-height: 1.2; letter-spacing: -.045em; }
-.stages-heading p { color: var(--color-text-secondary); font-size: 14px; line-height: 1.5; margin-top: 6px; }
-.route-message { margin-bottom: 12px; color: var(--color-text-secondary); font-size: 14px; }
-@media (max-width: 810px) {
-  .project-summary { grid-template-columns: 1fr; }
-}
-@media (max-width: 610px) {
-  .project-hero { grid-template-columns: 1fr; border-radius: 16px; }
-  .project-art { aspect-ratio: 16 / 7.8; }
-  .project-copy { padding: 22px; }
-}
+.learning-home { max-width: 850px; margin-inline:auto; padding-bottom:36px; }
+.route-hero { display:flex; align-items:end; justify-content:space-between; gap:24px; margin-block:10px 30px; }
+.route-hero h1 { margin:0; font-size:clamp(29px,5vw,47px); line-height:1.14; letter-spacing:-.045em; }
+.route-hero p { margin-block:9px 18px; color:var(--color-text-secondary); }
+.continue { display:inline-flex; align-items:center; gap:10px; padding:10px 18px; border-radius:9px; background:#235b43; color:#fff; font-weight:700; text-decoration:none; }
+.continue svg,.step-arrow { width:16px; height:16px; flex:none; }
+.course-progress { flex:0 1 230px; min-width:155px; background:#fff; border:1px solid #dce4da; border-radius:12px; padding:13px 15px; }
+.course-progress div { display:flex; justify-content:space-between; gap:10px; font-size:13px; }
+.course-progress progress { display:block; margin-top:9px; width:100%; height:8px; accent-color:#327b54; }
+.chapter { --tint:#ebf1e6; --ink:#345c42; margin-bottom:23px; scroll-margin-top:88px; }
+.blue { --tint:#eaf0f5; --ink:#345d75; }.amber { --tint:#f7eedc; --ink:#745425; }.plum { --tint:#f0ecf3; --ink:#64527b; }.teal { --tint:#e7f1ed; --ink:#2c6657; }
+.chapter-head { color:var(--ink); background:var(--tint); border-radius:15px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:15px 20px; }
+.chapter-head p { margin:0 0 2px; font-size:12px; font-weight:700; }
+.chapter-head h2 { font-size:clamp(18px,2.8vw,25px); line-height:1.3; }
+.chapter-head div > span { font-size:13px; }
+.chapter-count { white-space:nowrap; background:#ffffffa8; border-radius:7px; padding:5px 9px; font-size:13px; font-weight:700; }
+.path-steps { list-style:none; margin:9px 0 0; padding:0; }
+.path-steps li { position:relative; scroll-margin-top:83px; }
+.path-steps li:not(:last-child)::after { content:''; position:absolute; top:43px; bottom:-8px; width:2px; background:#dce6da; left:35px; pointer-events:none; }
+.step { display:flex; align-items:center; gap:13px; position:relative; min-height:60px; padding:7px 15px; color:var(--color-text); border:1px solid transparent; border-radius:10px; text-decoration:none; }
+a.step:hover,a.step:focus-visible { background:#f0f5ef; }
+.step-icon { width:40px; height:40px; flex:none; display:grid; place-items:center; border:1px solid #d4ded3; border-radius:50%; background:#fff; color:#4d6254; font-size:13px; font-weight:750; z-index:1; }
+.step-icon svg { width:17px; height:17px; }
+.step-name { display:flex; align-items:center; flex:1; min-width:0; flex-wrap:wrap; gap:4px 9px; }
+.step-name small { color:#566d5d; font-size:11px; }
+.current .step { border-color:#c8d9c9; background:#f1f7ef; }
+.current .step-icon { background:#286448; border-color:#286448; color:white; }
+.done .step-icon { background:#e4f1e4; border-color:#c6e2cb; color:#246546; }
+.locked .step-name { color:#627168; }
+.archive-entry { padding-top:14px; border-top:1px solid #dee5dd; color:#576b5c; }
+.archive-entry summary { cursor:pointer; }.archive-entry :deep(header) { display:none; }
+.path-state { padding:16px 0; }.path-state button { margin-left:8px; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+@media(max-width:530px){ .route-hero{ align-items:stretch; flex-direction:column; gap:14px; margin-bottom:21px; }.course-progress{flex:auto}.chapter-head{padding:13px}.step{padding-inline:10px}.path-steps li:not(:last-child)::after{left:30px} }
 </style>

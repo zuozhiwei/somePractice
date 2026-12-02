@@ -141,7 +141,7 @@ func TestFoundationUpgradeAndReviewUsesExactSubmittedVersion(t *testing.T) {
 	}
 	delivery.Digest = fmt.Sprintf("%x", sha256.Sum256(work))
 	v := testResponse[attempt](t, testCourseDelivery(t, h, number, student, delivery, "index.html", work), 200)
-	if v.Report == nil || v.Report.Confirmed != 4 || v.Report.Pending != 3 || v.Report.Score != nil || v.State != "READY" {
+	if v.Report == nil || v.Report.Confirmed != 4 || v.Report.Pending != 3 || v.Report.Score != nil || v.State != "READY" || !v.CanSubmitForReview || v.SubmissionID != nil {
 		t.Fatalf("wrong partial report %+v", v.Report)
 	}
 	prefix := "/api/course/attempts/" + v.ID
@@ -184,7 +184,7 @@ func TestFoundationUpgradeAndReviewUsesExactSubmittedVersion(t *testing.T) {
 	}
 }
 
-func TestCourseRunnerCannotFinishAnotherLeaseOrApprove(t *testing.T) {
+func TestCourseRunnerRequiresItsLeaseAndAwardsXPOnce(t *testing.T) {
 	db, h := testApp(t)
 	key := strings.Repeat("judge-secret-", 6)
 	t.Setenv("SKILLTREE_WORK_DIR", t.TempDir())
@@ -211,6 +211,11 @@ func TestCourseRunnerCannotFinishAnotherLeaseOrApprove(t *testing.T) {
 	if v.State != "QUEUED" || v.Report != nil {
 		t.Fatal(v)
 	}
+	delivery.Version = "T06-v2"
+	second := testResponse[attempt](t, testCourseDelivery(t, h, taskID, token, delivery, "task.zip", source), 200)
+	if _, err := db.Exec(`UPDATE course_attempts SET created=(SELECT created FROM course_attempts WHERE id=?) WHERE id=?`, v.ID, second.ID); err != nil {
+		t.Fatal(err)
+	}
 	noClaim := call(h, "POST", "/api/runner/claim", `{}`, token)
 	if noClaim.Code != 401 {
 		t.Fatal(noClaim.Body)
@@ -218,6 +223,10 @@ func TestCourseRunnerCannotFinishAnotherLeaseOrApprove(t *testing.T) {
 	claim := testResponse[graderClaim](t, call(h, "POST", "/api/runner/claim", `{}`, key), 200)
 	if claim.ID != v.ID || claim.Number != 6 || claim.Digest != v.Digest {
 		t.Fatal(claim)
+	}
+	nextClaim := testResponse[graderClaim](t, call(h, "POST", "/api/runner/claim", `{}`, key), 200)
+	if nextClaim.ID != second.ID || nextClaim.Lease == claim.Lease {
+		t.Fatal(nextClaim)
 	}
 	path := "/api/runner/attempts/" + v.ID
 	runnerCall := func(method, path, body, lease string) *httptest.ResponseRecorder {
@@ -238,13 +247,140 @@ func TestCourseRunnerCannotFinishAnotherLeaseOrApprove(t *testing.T) {
 	if w := runnerCall("POST", path+"/report", result, "wrong"); w.Code != 409 {
 		t.Fatal(w.Body)
 	}
-	testResponse[any](t, runnerCall("POST", path+"/report", result, claim.Lease), 200)
+	if w := runnerCall("POST", path+"/report", strings.Replace(result, claim.Digest, strings.Repeat("0", 64), 1), claim.Lease); w.Code != 400 {
+		t.Fatal(w.Body)
+	}
+	graded := testResponse[attempt](t, runnerCall("POST", path+"/report", result, claim.Lease), 200)
+	if graded.ReviewStatus != "APPROVED" || graded.SubmissionID == nil || graded.CanSubmitForReview {
+		t.Fatal(graded)
+	}
+	if w := runnerCall("POST", path+"/report", result, claim.Lease); w.Code != 409 {
+		t.Fatal(w.Body)
+	}
+	testResponse[attempt](t, runnerCall("POST", "/api/runner/attempts/"+second.ID+"/report", result, nextClaim.Lease), 200)
 	view := testResponse[attempt](t, call(h, "GET", "/api/course/attempts/"+v.ID, "", token), 200)
-	if view.Report.Score == nil || *view.Report.Score != 10 || view.Report.Source != "script" || view.SubmissionID != nil {
+	if view.Report.Score == nil || *view.Report.Score != 10 || view.Report.Source != "script" || view.SubmissionID == nil || view.ReviewStatus != "APPROVED" {
 		t.Fatal(view)
+	}
+	history := testResponse[[]attempt](t, call(h, "GET", fmt.Sprintf("/api/course/tasks/%d/attempts", taskID), "", token), 200)
+	if len(history) != 2 || history[1].ID != v.ID || history[1].ReviewStatus != "APPROVED" {
+		t.Fatal(history)
+	}
+	var xp, reward, approvals int
+	if err = db.QueryRow(`SELECT (SELECT total_xp FROM users WHERE id=1), xp_reward,
+		(SELECT count(*) FROM user_task_submissions WHERE user_id=1 AND task_id=tasks.id AND status='APPROVED')
+		FROM tasks WHERE id=?`, taskID).Scan(&xp, &reward, &approvals); err != nil || xp != reward || reward <= 0 || approvals != 1 {
+		t.Fatal(xp, err)
+	}
+	var progress string
+	if err = db.QueryRow(`SELECT status FROM user_level_progress WHERE user_id=1 AND level_id=(SELECT level_id FROM tasks WHERE id=?)`, taskID).Scan(&progress); err != nil || progress != "COMPLETED" {
+		t.Fatal(progress, err)
+	}
+}
+
+func TestBrowserChecksAreHintsAndManualReviewRequiresAnEnvironmentalBlock(t *testing.T) {
+	db, h := testApp(t)
+	key := strings.Repeat("judge-secret-", 6)
+	t.Setenv("SKILLTREE_WORK_DIR", t.TempDir())
+	t.Setenv("SKILLTREE_GRADER_TOKEN", key)
+	p, err := curriculum.LoadFoundation()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = p.Publish(db, false, true); err != nil {
+		t.Fatal(err)
+	}
+	var taskID int64
+	if err = db.QueryRow("SELECT task_id FROM course_tasks WHERE number=1").Scan(&taskID); err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, h)
+	work := []byte("<!doctype html><h1>我是小林</h1><p>介绍文字</p>")
+	delivery := courseDelivery{Version: "T01-v1", Starter: "从空目录开始", Expected: map[string]string{"heading": "我是小林", "intro": "介绍文字"},
+		Digest: fmt.Sprintf("%x", sha256.Sum256(work)), BrowserNodes: []nodeResult{{Status: passed}, {Status: passed}, {Status: passed}}}
+	v := testResponse[attempt](t, testCourseDelivery(t, h, taskID, token, delivery, "index.html", work), 200)
+	if v.State != "QUEUED" || v.Report != nil || v.SubmissionID != nil || v.CanSubmitForReview {
+		t.Fatal(v)
+	}
+	path := "/api/course/attempts/" + v.ID
+	if w := call(h, "POST", path+"/submit", `{"submitForManual":true}`, token); w.Code != 409 {
+		t.Fatal(w.Body)
+	}
+	report := func(state string) attempt {
+		t.Helper()
+		claim := testResponse[graderClaim](t, call(h, "POST", "/api/runner/claim", `{}`, key), 200)
+		if claim.ID != v.ID || claim.Number != 1 {
+			t.Fatal(claim)
+		}
+		body := fmt.Sprintf(`{"ruleVersion":%q,"digest":%q,"nodes":[{"status":"PASSED"},{"status":%q},{"status":"PASSED"}]}`, claim.Version, claim.Digest, state)
+		req := httptest.NewRequest("POST", "/api/runner/attempts/"+v.ID+"/report", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+key)
+		req.Header.Set("X-Assessment-Lease", claim.Lease)
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, req)
+		return testResponse[attempt](t, res, 200)
+	}
+	if graded := report(failed); graded.State != "READY" || graded.SubmissionID != nil || graded.CanSubmitForReview {
+		t.Fatal(graded)
+	}
+	if w := call(h, "POST", path+"/submit", `{"submitForManual":true}`, token); w.Code != 409 {
+		t.Fatal(w.Body)
+	}
+	for version := 2; version <= 9; version++ {
+		delivery.Version = fmt.Sprintf("T01-v%d", version)
+		v = testResponse[attempt](t, testCourseDelivery(t, h, taskID, token, delivery, "index.html", work), 200)
+		if v.State != "QUEUED" {
+			t.Fatal(v)
+		}
+		if graded := report(failed); graded.CanSubmitForReview {
+			t.Fatal(graded)
+		}
+	}
+	path = "/api/course/attempts/" + v.ID
+	testResponse[attempt](t, call(h, "POST", path+"/retry", "", token), 200)
+	if graded := report(environmentBlocked); graded.State != "READY" || graded.SubmissionID != nil || !graded.CanSubmitForReview {
+		t.Fatal(graded)
+	}
+	sub := testResponse[attempt](t, call(h, "POST", path+"/submit", `{"submitForManual":true}`, token), 200)
+	if sub.ReviewStatus != "PENDING" || sub.SubmissionID == nil || sub.CanSubmitForReview {
+		t.Fatal(sub)
+	}
+	var deploymentTaskID int64
+	if err = db.QueryRow("SELECT task_id FROM course_tasks WHERE number=34").Scan(&deploymentTaskID); err != nil {
+		t.Fatal(err)
+	}
+	manual := courseDelivery{Version: "T34-v1", Starter: "T33"}
+	manualAttempt := testResponse[attempt](t, testCourseDelivery(t, h, deploymentTaskID, token, manual, "release.zip", testArchiveFile(t, "README.md", "发布说明")), 200)
+	if manualAttempt.State != "READY" || manualAttempt.Report.Source != "manual" || !manualAttempt.CanSubmitForReview {
+		t.Fatal(manualAttempt)
+	}
+	if w := call(h, "POST", "/api/runner/claim", `{}`, key); w.Code != 204 {
+		t.Fatal(w.Body)
 	}
 	var xp int
 	if err = db.QueryRow("SELECT total_xp FROM users WHERE id=1").Scan(&xp); err != nil || xp != 0 {
 		t.Fatal(xp, err)
+	}
+
+	repository := courseDelivery{Starter: delivery.Starter, RepoURL: "https://example.com/course", Commit: strings.Repeat("a", 40)}
+	for version := 10; version <= 13; version++ {
+		repository.Version = fmt.Sprintf("T01-v%d", version)
+		if draft := testResponse[attempt](t, testCourseDelivery(t, h, taskID, token, repository, "", nil), 200); !draft.CanSubmitForReview {
+			t.Fatal(draft)
+		}
+	}
+	t.Setenv("SKILLTREE_GRADER_TOKEN", "")
+	for version := 14; version <= 17; version++ {
+		delivery.Version = fmt.Sprintf("T01-v%d", version)
+		if draft := testResponse[attempt](t, testCourseDelivery(t, h, taskID, token, delivery, "index.html", work), 200); !draft.CanSubmitForReview {
+			t.Fatal(draft)
+		}
+	}
+	delivery.Version, repository.Version = "T01-v18", "T01-v18"
+	if w := testCourseDelivery(t, h, taskID, token, repository, "", nil); w.Code != 409 {
+		t.Fatal(w.Body)
+	}
+	if w := testCourseDelivery(t, h, taskID, token, delivery, "index.html", work); w.Code != 409 {
+		t.Fatal(w.Body)
 	}
 }

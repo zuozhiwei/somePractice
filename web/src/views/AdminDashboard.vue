@@ -10,9 +10,7 @@
     <div class="admin-tabs">
       <div class="section-body" style="padding:0">
         <el-tabs v-model="activeTab">
-          <el-tab-pane v-if="isSuperAdmin" label="关卡" name="skills" />
-          <el-tab-pane v-if="isSuperAdmin" label="任务" name="tasks" />
-          <el-tab-pane v-if="isSuperAdmin" label="教程" name="tutorials" />
+          <el-tab-pane v-if="isSuperAdmin" label="课程任务" name="course" />
           <el-tab-pane v-if="isSuperAdmin" label="用户" name="users" />
           <el-tab-pane label="提交审核" name="submissions" />
           <el-tab-pane v-if="isSuperAdmin" label="邀请码" name="inviteCodes" />
@@ -21,86 +19,7 @@
       </div>
     </div>
 
-    <!-- ======================== Skills Tab ======================== -->
-    <div class="admin-workspace" v-if="isSuperAdmin" v-show="activeTab === 'skills'">
-      <div style="margin-bottom:16px">
-        <el-button type="primary" @click="openSkillDialog()">新增关卡</el-button>
-      </div>
-      <el-table :data="skillsList" stripe empty-text="暂无关卡">
-        <el-table-column prop="id" label="ID" width="55" />
-        <el-table-column prop="name" label="名称" min-width="200" />
-        <el-table-column prop="category" label="分类" width="80" />
-        <el-table-column label="难度" width="70">
-          <template #default="{ row }">
-            <span class="lv-badge" :class="'lv-'+row.tier">{{ row.tier }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="orderIndex" label="关卡序" width="75" align="center" />
-        <el-table-column prop="xpReward" label="通关XP" width="80" align="center" />
-        <el-table-column label="操作" width="140" fixed="right">
-          <template #default="{ row }">
-            <el-button size="small" text type="primary" @click="openSkillDialog(row)">编辑</el-button>
-            <el-button size="small" text type="danger" @click="delSkill(row.id)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-    </div>
-
-    <!-- ======================== Tasks Tab ======================== -->
-    <div class="admin-workspace" v-if="isSuperAdmin" v-show="activeTab === 'tasks'">
-      <div class="manage-toolbar">
-        <span style="font-size:13px;color:var(--color-text-secondary)">按关卡筛选：</span>
-        <el-select aria-label="按关卡筛选" v-model="taskSkillFilter" filterable clearable placeholder="选择关卡" size="small" style="width:240px" @change="fetchTasks">
-          <el-option v-for="s in skillsList" :key="s.id" :label="s.name" :value="s.id" />
-        </el-select>
-        <el-button type="primary" size="small" @click="openTaskDialog()" style="margin-left:auto">新增任务</el-button>
-      </div>
-      <el-table :data="tasksList" stripe empty-text="暂无任务，请选择关卡筛选">
-        <el-table-column prop="id" label="ID" width="55" />
-        <el-table-column prop="sortOrder" label="排序" width="65" align="center" />
-        <el-table-column prop="title" label="标题" min-width="280" />
-        <el-table-column prop="levelId" label="关卡ID" width="80" />
-        <el-table-column prop="xpReward" label="XP" width="70" align="center" />
-        <el-table-column label="AI审核" width="80" align="center">
-          <template #default="{ row }">
-            <el-switch :aria-label="row.title + ' AI 审核'" v-model="row.aiReviewEnabled" size="small"
-                       @change="toggleAiReview(row)" />
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
-          <template #default="{ row }">
-            <el-button size="small" text aria-label="上移任务" @click="moveTask(row.id, 'up')">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14"><polyline points="18 15 12 9 6 15"/></svg>
-            </el-button>
-            <el-button size="small" text aria-label="下移任务" @click="moveTask(row.id, 'down')" style="margin-left:0">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14"><polyline points="6 9 12 15 18 9"/></svg>
-            </el-button>
-            <el-button size="small" text type="primary" @click="openTaskDialog(row)">编辑</el-button>
-            <el-button size="small" text type="danger" @click="delTask(row.id)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-    </div>
-
-    <!-- ======================== Users Tab ======================== -->
-    <div class="admin-workspace" v-if="isSuperAdmin" v-show="activeTab === 'tutorials'">
-      <div class="manage-toolbar">
-        <el-select aria-label="教程所属关卡" v-model="tutorialLevelId" filterable placeholder="选择关卡" @change="changeTutorialLevel">
-          <el-option v-for="level in skillsList" :key="level.id" :label="level.name" :value="level.id" />
-        </el-select>
-        <el-button type="primary" :disabled="!tutorialLevelId" @click="openTutorialDialog()">新增教程</el-button>
-      </div>
-      <el-table v-loading="tutorialsLoading" :data="skillTutorials" stripe :empty-text="tutorialLevelId ? '该关卡暂无教程' : '请选择关卡'">
-        <el-table-column prop="title" label="标题" min-width="220" />
-        <el-table-column prop="sortOrder" label="排序" width="85" />
-        <el-table-column label="操作" width="160">
-          <template #default="{ row }">
-            <el-button size="small" type="primary" text @click="openTutorialDialog(row)">编辑</el-button>
-            <el-button size="small" type="danger" text @click="deleteTutorial(row.id)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-    </div>
+    <CourseTaskEditor v-if="isSuperAdmin" v-show="activeTab === 'course'" />
 
     <div class="admin-workspace" v-if="isSuperAdmin" v-show="activeTab === 'users'">
       <el-form class="manage-toolbar" @submit.prevent="searchUsers">
@@ -196,27 +115,6 @@
         </el-form-item>
         <el-button native-type="submit" type="primary" :loading="savingUser">保存</el-button>
         <el-button @click="userDialogVisible = false">取消</el-button>
-      </el-form>
-    </el-dialog>
-
-    <el-dialog v-model="tutorialDialogVisible" :title="editingTutorialId ? '编辑教程' : '新增教程'" width="min(850px, 94vw)">
-      <el-form label-position="top" @submit.prevent="saveTutorial">
-        <el-form-item label="所属关卡">
-          <el-select v-model="tutorialForm.levelId" filterable>
-            <el-option v-for="level in skillsList" :key="level.id" :label="level.name" :value="level.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="标题">
-          <el-input v-model="tutorialForm.title" />
-        </el-form-item>
-        <el-form-item label="内容（Markdown）">
-          <el-input v-model="tutorialForm.content" type="textarea" :rows="10" />
-        </el-form-item>
-        <el-form-item label="排序">
-          <el-input-number v-model="tutorialForm.sortOrder" :min="0" :precision="0" />
-        </el-form-item>
-        <el-button native-type="submit" type="primary" :loading="savingTutorial">保存</el-button>
-        <el-button @click="tutorialDialogVisible = false">取消</el-button>
       </el-form>
     </el-dialog>
 
@@ -355,104 +253,11 @@
       </div>
     </div>
 
-    <!-- ==================== Skill Edit Dialog ==================== -->
-    <el-dialog v-model="skillDialogVisible" :title="editingSkill?.id ? '编辑关卡' : '新增关卡'" width="min(900px, 94vw)" top="3vh" @close="editingSkill = null">
-      <el-form v-if="skillForm" label-position="top">
-        <el-form-item label="名称">
-          <el-input v-model="skillForm.name" placeholder="如：认识你的工具箱" />
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input v-model="skillForm.description" type="textarea" :rows="2" placeholder="关卡描述" />
-        </el-form-item>
-        <el-row :gutter="16">
-          <el-col :span="8">
-            <el-form-item label="分类">
-              <el-select v-model="skillForm.category" style="width:100%">
-                <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="难度">
-              <el-input-number v-model="skillForm.tier" :min="1" style="width:100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="所属地图 ID">
-              <el-input-number v-model="skillForm.mapId" :min="1" style="width:100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="16">
-          <el-col :span="8">
-            <el-form-item label="关卡序号">
-              <el-input-number v-model="skillForm.orderIndex" :min="1" style="width:100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="通关 XP">
-              <el-input-number v-model="skillForm.xpReward" :min="10" :max="200" style="width:100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-form-item label="前置关卡（可多选）">
-          <el-select v-model="skillForm.prerequisiteLevelIds" multiple style="width:100%" placeholder="选择前置关卡">
-            <el-option v-for="s in skillsList" :key="s.id" :label="s.name" :value="s.id"
-                       :disabled="s.id === editingSkill?.id" />
-          </el-select>
-        </el-form-item>
-
-      </el-form>
-      <template #footer>
-        <el-button @click="skillDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveSkill" :loading="saving">保存</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- ==================== Task Edit Dialog ==================== -->
-    <el-dialog v-model="taskDialogVisible" :title="editingTask?.id ? '编辑任务' : '新增任务'" width="min(900px, 94vw)" top="3vh" @close="editingTask = null">
-      <el-form v-if="taskForm" label-position="top">
-        <el-form-item label="所属关卡">
-          <el-select v-model="taskForm.levelId" style="width:100%" placeholder="选择关卡">
-            <el-option v-for="s in skillsList" :key="s.id" :label="s.name" :value="s.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="标题">
-          <el-input v-model="taskForm.title" placeholder="任务标题" />
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input v-model="taskForm.description" type="textarea" :rows="8" placeholder="任务详细描述" />
-        </el-form-item>
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="经验值">
-              <el-input-number v-model="taskForm.xpReward" :min="5" :max="200" style="width:100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="排序">
-              <el-input-number v-model="taskForm.sortOrder" :min="1" style="width:100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-form-item label="AI 自动审核">
-          <el-switch v-model="taskForm.aiReviewEnabled" active-text="开启" inactive-text="关闭" />
-        </el-form-item>
-        <el-form-item label="验收标准（JSON 格式）">
-          <el-input v-model="taskForm.acceptanceCriteriaJson" type="textarea" :rows="8"
-                    placeholder='[{"criteria":"完成要求","weight":50}]' />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="taskDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveTask" :loading="saving">保存</el-button>
-      </template>
-    </el-dialog>
-
   </div>
 </template>
 
 <script setup>
+import CourseTaskEditor from '../course/CourseTaskEditor.vue'
 import CourseReviewEvidence from '../course/CourseReviewEvidence.vue'
 import { submissionStatusText, awaitingReview } from '../submissionStatus'
 import { ref, onMounted, reactive, computed, watch, nextTick, onBeforeUnmount } from 'vue'
@@ -469,13 +274,10 @@ import DOMPurify from 'dompurify'
 
 const authStore = useAuthStore()
 const isSuperAdmin = computed(() => authStore.isSuperAdmin)
-const activeTab = ref(isSuperAdmin.value ? 'skills' : 'submissions')
-const skillsList = ref([])
-const tasksList = ref([])
+const activeTab = ref(isSuperAdmin.value ? 'course' : 'submissions')
 const usersList = ref([])
 const staffQueue = reviewPages(adminApi.listSubmissions)
 const inviteCodesList = ref([])
-const taskSkillFilter = ref(null)
 const saving = ref(false)
 const totalUsers = ref(0)
 const userPageSize = 20
@@ -500,211 +302,6 @@ function formatTime(ts) {
   if (!ts) return '-'
   const d = new Date(ts)
   return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0') + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0') + ':' + String(d.getSeconds()).padStart(2,'0')
-}
-
-const categories = ['前端', '后端', '数据库', '运维', '工具', '综合', '软技能']
-
-// --- Skill dialog ---
-const skillDialogVisible = ref(false)
-const editingSkill = ref(null)
-const skillForm = ref(null)
-
-function openSkillDialog(row) {
-  editingSkill.value = row || null
-  skillForm.value = row
-    ? reactive({
-        name: row.name,
-        description: row.description || '',
-        category: row.category,
-        tier: row.tier,
-        mapId: row.mapId,
-        orderIndex: row.orderIndex,
-        xpReward: row.xpReward,
-        prerequisiteLevelIds: [...(row.prerequisiteLevelIds || row.prerequisiteIds || [])]
-      })
-    : reactive({
-        name: '',
-        description: '',
-        category: '前端',
-        tier: 1,
-        mapId: 1,
-        orderIndex: 1,
-        xpReward: 50,
-        prerequisiteLevelIds: []
-      })
-  skillDialogVisible.value = true
-}
-
-async function saveSkill() {
-  saving.value = true
-  try {
-    const data = {
-      name: skillForm.value.name,
-      description: skillForm.value.description,
-      category: skillForm.value.category,
-      tier: skillForm.value.tier,
-      mapId: skillForm.value.mapId,
-      orderIndex: skillForm.value.orderIndex,
-      xpReward: skillForm.value.xpReward,
-      prerequisiteLevelIds: skillForm.value.prerequisiteLevelIds,
-      isBuiltin: false,
-      createdBy: 1
-    }
-    if (editingSkill.value?.id) {
-      await adminApi.updateLevel(editingSkill.value.id, data)
-      ElMessage.success('关卡已更新')
-    } else {
-      await adminApi.createLevel(data)
-      ElMessage.success('关卡已创建')
-    }
-    skillDialogVisible.value = false
-    editingSkill.value = null
-    await fetchSkills()
-  } catch (e) {
-    ElMessage.error(e.response?.data?.message || '保存失败')
-  } finally { saving.value = false }
-}
-
-// --- Task dialog ---
-const taskDialogVisible = ref(false)
-const editingTask = ref(null)
-const taskForm = ref(null)
-
-function openTaskDialog(row) {
-  editingTask.value = row || null
-  taskForm.value = row
-    ? reactive({
-        levelId: row.levelId,
-        title: row.title,
-        description: row.description || '',
-        xpReward: row.xpReward,
-        sortOrder: row.sortOrder,
-        aiReviewEnabled: row.aiReviewEnabled || false,
-        acceptanceCriteriaJson: row.acceptanceCriteria ? JSON.stringify(row.acceptanceCriteria, null, 2) : '[]'
-      })
-    : reactive({
-        levelId: null,
-        title: '',
-        description: '',
-        xpReward: 20,
-        sortOrder: null,
-        aiReviewEnabled: false,
-        acceptanceCriteriaJson: '[{"criteria":"正确完成任务要求","weight":50},{"criteria":"提交内容完整清晰","weight":30},{"criteria":"代码/操作规范","weight":20}]'
-      })
-  taskDialogVisible.value = true
-}
-
-async function saveTask() {
-  saving.value = true
-  try {
-    let criteria
-    try { criteria = JSON.parse(taskForm.value.acceptanceCriteriaJson) } catch { criteria = [] }
-    const data = {
-      title: taskForm.value.title,
-      description: taskForm.value.description,
-      levelId: taskForm.value.levelId,
-      xpReward: taskForm.value.xpReward,
-      sortOrder: taskForm.value.sortOrder,
-      aiReviewEnabled: taskForm.value.aiReviewEnabled,
-      acceptanceCriteria: criteria,
-      isBuiltin: false,
-      createdBy: 1
-    }
-    if (editingTask.value?.id) {
-      await adminApi.updateTask(editingTask.value.id, data)
-      ElMessage.success('任务已更新')
-    } else {
-      await adminApi.createTask(data)
-      ElMessage.success('任务已创建')
-    }
-    taskDialogVisible.value = false
-    editingTask.value = null
-    await fetchTasks()
-  } catch (e) {
-    ElMessage.error(e.response?.data?.message || '保存失败')
-  } finally { saving.value = false }
-}
-
-// --- Tutorial management ---
-const tutorialLevelId = ref(null)
-const skillTutorials = ref([])
-const tutorialsLoading = ref(false)
-const tutorialDialogVisible = ref(false)
-const editingTutorialId = ref(null)
-const tutorialForm = reactive({ levelId: null, title: '', content: '', sortOrder: 0 })
-const savingTutorial = ref(false)
-
-let tutorialRequest = 0
-async function fetchSkillTutorials(levelId = tutorialLevelId.value) {
-  const request = ++tutorialRequest
-  tutorialsLoading.value = true
-  try {
-    const res = await adminApi.listTutorials(levelId)
-    if (request === tutorialRequest) skillTutorials.value = res.data.data
-  } catch (error) {
-    if (request === tutorialRequest) ElMessage.error(error.response?.data?.message || '加载教程失败')
-  } finally {
-    if (request === tutorialRequest) tutorialsLoading.value = false
-  }
-}
-
-function changeTutorialLevel(levelId) {
-  skillTutorials.value = []
-  fetchSkillTutorials(levelId)
-}
-
-function openTutorialDialog(row) {
-  editingTutorialId.value = row?.id ?? null
-  const nextOrder = Math.max(0, ...skillTutorials.value.map(t => t.sortOrder)) + 1
-  Object.assign(tutorialForm, {
-    levelId: tutorialLevelId.value,
-    title: row?.title ?? '',
-    content: row?.content ?? '',
-    sortOrder: row?.sortOrder ?? nextOrder
-  })
-  tutorialDialogVisible.value = true
-}
-
-async function saveTutorial() {
-  if (!tutorialForm.levelId || !tutorialForm.title.trim() || !Number.isInteger(tutorialForm.sortOrder)) {
-    ElMessage.warning('请填写关卡、标题和排序')
-    return
-  }
-  savingTutorial.value = true
-  try {
-    const data = { ...tutorialForm }
-    if (editingTutorialId.value) {
-      await adminApi.updateTutorial(editingTutorialId.value, data)
-    } else {
-      await adminApi.createTutorial(data)
-    }
-    tutorialDialogVisible.value = false
-    ElMessage.success('教程已保存')
-    if (data.levelId !== tutorialLevelId.value) {
-      tutorialLevelId.value = data.levelId
-      skillTutorials.value = []
-    }
-    await fetchSkillTutorials()
-  } catch (error) {
-    ElMessage.error(error.response?.data?.message || '保存教程失败')
-  } finally {
-    savingTutorial.value = false
-  }
-}
-
-async function deleteTutorial(id) {
-  try {
-    await ElMessageBox.confirm('确定删除该教程？', '确认', { type: 'warning' })
-  } catch {
-    return
-  }
-  try {
-    await adminApi.deleteTutorial(id)
-    ElMessage.success('已删除')
-    await fetchSkillTutorials()
-  } catch (error) {
-    ElMessage.error(error.response?.data?.message || '删除教程失败')
-  }
 }
 
 // --- Data fetching ---
@@ -797,26 +394,6 @@ async function doReview(status) {
   } finally { reviewing.value = false }
 }
 
-async function fetchSkills() {
-  const res = await adminApi.listLevels()
-  skillsList.value = res.data.data || []
-}
-async function fetchTasks() {
-  const id = taskSkillFilter.value
-  if (!id) { tasksList.value = []; return }
-  const res = await tasksApi.list(id).catch(() => ({ data: { data: [] } }))
-  tasksList.value = res.data.data || []
-}
-function changeUserPage(page) {
-  if (page !== userPage.value) fetchUsers(page)
-}
-
-function searchUsers() {
-  appliedUserSearch.value = userSearch.value.trim()
-  fetchUsers(1)
-}
-
-let userListRequest = 0
 async function fetchUsers(page = userPage.value) {
   const request = ++userListRequest
   usersLoading.value = true
@@ -917,23 +494,6 @@ async function updateRole(row, role) {
     row._savingRole = false
   }
 }
-async function delSkill(id) {
-  try { await ElMessageBox.confirm('确定删除该关卡？', '确认', { type: 'warning' }); await adminApi.deleteLevel(id); ElMessage.success('已删除'); fetchSkills() } catch (e) { if (e !== 'cancel') ElMessage.error(e.response?.data?.message || '删除失败') }
-}
-async function toggleAiReview(row) {
-  try {
-    await adminApi.updateTask(row.id, { ...row, aiReviewEnabled: row.aiReviewEnabled })
-    ElMessage.success(row.aiReviewEnabled ? 'AI审核已开启' : 'AI审核已关闭')
-  } catch (e) { ElMessage.error('切换失败'); fetchTasks() }
-}
-async function moveTask(id, direction) {
-  try { await adminApi.moveTask(id, direction); fetchTasks() } catch (e) { ElMessage.error(e.response?.data?.message || '移动失败') }
-}
-async function delTask(id) {
-  try { await ElMessageBox.confirm('确定删除该任务？', '确认', { type: 'warning' }); await adminApi.deleteTask(id); ElMessage.success('已删除'); fetchTasks() } catch (e) { if (e !== 'cancel') ElMessage.error(e.response?.data?.message || '删除失败') }
-}
-
-// --- Invite codes ---
 async function fetchInviteCodes() {
   try { const res = await adminApi.listInviteCodes(); inviteCodesList.value = res.data.data || [] } catch (e) { /* ignore */ }
 }
@@ -1081,7 +641,7 @@ onBeforeUnmount(() => {
 })
 
 onMounted(async () => {
-  if (isSuperAdmin.value) await Promise.all([fetchSkills(), fetchUsers(), fetchInviteCodes()])
+  if (isSuperAdmin.value) await Promise.all([fetchUsers(), fetchInviteCodes()])
   else await fetchSubs()
 })
 </script>

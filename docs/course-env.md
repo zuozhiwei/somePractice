@@ -1,6 +1,6 @@
 # Web 全栈开发基础环境卡
 
-课程标识 `web-fullstack-basics-2026-12`。适用于个人介绍、原生清单、Servlet 与 SQLite、Spring Boot 与 MySQL、Vue 及部署五个连续项目。学员在相应入口可下载网站、JavaScript、Java、Servlet、Boot、Vue 和部署骨架。以之前的作品继续时保留自己的文件和数据约定。由教师发布的逐项起始版本在交付时填写实际编号。
+课程标识为 `web-fullstack-basics-2026-12`。进入「学习」后沿同一条课程路线完成五个项目。任务页左侧提供图文与视频教程、课程骨架，右侧提供提交要求、作品上传和判题结果。沿用前一任务的作品时，保留已有文件和数据约定。
 
 ## 按项目打开
 
@@ -26,7 +26,7 @@
 
 ## 独立验收主机
 
-课程主站存放提交、任务节点、进度和教师意见。它按令牌向独立 Linux amd64 验收主机提供一次性领取权限。该主机使用启用 CPU、内存和进程限制的 rootless Docker，每次以独立容器运行一个 ZIP。镜像预热了课程 Maven 和 npm 依赖，运行作品时关闭网络，提交的 URL 仅供教师查看。Playwright 镜像和 Python 包固定在 1.56.0，Servlet 容器固定在 Tomcat 10.1.48。 [Rootless Docker](https://docs.docker.com/engine/security/rootless/) · [Playwright 镜像](https://playwright.dev/python/docs/docker)
+启用自动判题需部署独立 Linux amd64 运行器。课程主站存放提交、任务节点、进度和教师意见，运行器经主站授权领取作品和回传结果。运行器使用启用 CPU、内存和进程限制的 rootless Docker，每次在独立容器里运行一个源码 ZIP。T01 也支持直接提交 `index.html`。镜像预热了课程 Maven 和 npm 依赖，运行作品时关闭网络，提交的 URL 仅供教师查看。Playwright 镜像和 Python 包固定在 1.56.0，Servlet 容器固定在 Tomcat 10.1.48。 [Rootless Docker](https://docs.docker.com/engine/security/rootless/) · [Playwright 镜像](https://playwright.dev/python/docs/docker)
 
 在专用验收主机的非 root 用户下运行以下命令。主站与验收器使用相同的随机字符串（至少 32 字符），通过受保护的服务环境注入 `SKILLTREE_GRADER_TOKEN`。
 
@@ -36,6 +36,8 @@ export SKILLTREE_GRADER_ORIGIN=https://s.somecoder.cn
 python3 grader/worker.py
 ~~~
 
-主站上传路由最大 81 MiB。课程原件按尝试编号保存在 SQLite 同目录的 `course-work`，可用 `SKILLTREE_WORK_DIR` 指定同一受保护磁盘上的其他路径。恢复课程交付时需同时保留数据库备份及对应的作品目录。挂载到独立容器的只有当前 ZIP。验收器不接触主站数据库、主站附件密钥、学生服务器或固定仓库地址。
+主站上传路由最大 81 MiB。课程原件按尝试编号保存在 SQLite 同目录的 `course-work`，可用 `SKILLTREE_WORK_DIR` 指定同一受保护磁盘上的其他路径。恢复课程交付时需同时保留数据库备份及对应的作品目录。独立容器只挂载当前作品。验收器不接触主站数据库、主站附件密钥、学生服务器或固定仓库地址。
 
-T01–05 在学生浏览器检查所选文件的布局、可见文字和包内资源。自测结果随同一 SHA-256 的作品上传。T06–33 由脚本用浏览器、HTTP 或测试数据库判断。T34–40 逐项提供公开的三个核对节点，由教师在自己的教学环境确认。后台未连接、依赖缓存缺失、验收超时与无法受控启动均会显示待验收节点。教师可继续核验源码和实际运行。
+- T01–05 的浏览器自测是提交前的预检，帮助发现页面布局、可见文字和包内资源问题。正式结果由运行器对提交作品复验。
+- T01–33 提交后进入判题队列。运行器根据任务使用浏览器、HTTP 或测试数据库检查三个节点。所有节点通过后，系统自动记录通过状态和经验。功能测试失败后可按节点反馈修改作品并重新提交。
+- T34–40 由教师按照任务页公开的三个验收节点确认。主站未配置自动判题，或运行器报告依赖、启动等环境阻塞且没有功能测试失败时，学生也可提交教师审核。等待运行器超时的版本可重试或交教师核验。
